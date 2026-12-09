@@ -357,6 +357,7 @@ const SUBPAGES = ['calendario','noticias','caja','temporadas','muro','ajustes','
 function route(){
   const p = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   UI.page = PAGES[p] ? p : 'inicio';
+  if (UI.page !== 'inicio' && MUSIC.on) musicStop(false);
   $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === UI.page || (a.dataset.nav === 'mas' && SUBPAGES.includes(UI.page))));
   UI.anim = true; render(true); window.scrollTo(0, 0);
 }
@@ -430,7 +431,7 @@ PAGES.inicio = () => {
     <div class="poster-bg ${S.config.heroPhoto ? '' : 'stripes'}" ${S.config.heroPhoto ? `style="background-image:url('${esc(S.config.heroPhoto)}')"` : ''}></div>
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
-      <div class="poster-club"><img src="/logo.jpg?v=22" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
+      <div class="poster-club"><img src="/logo.jpg?v=23" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
       <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
       <div class="poster-vs">
         <div class="pteam"><div class="pshirt">${shirt(PA.color)}</div><b>${esc(PA.name)}</b><small>${am?.scheduled ? plural(PA.players.length,'convocado') : ''}</small></div>
@@ -440,6 +441,7 @@ PAGES.inicio = () => {
       ${live ? `<div class="poster-live"><span class="live"><i></i></span><div class="res">${am.scoreA || 0}<span>–</span>${am.scoreB || 0}</div><span class="tv-clock" style="font-size:20px;min-width:70px" data-timer="${am.startedAt || ''}">--:--</span></div>`
         : `<div class="poster-date">${nm.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})} · ${esc(am?.scheduled ? (am.time || c.time) : c.time)}</div>
       <div class="cd" data-cd="${nm.getTime()}"><div><b data-u="d">--</b><small>DÍAS</small></div><div><b data-u="h">--</b><small>HORAS</small></div><div><b data-u="m">--</b><small>MIN</small></div><div><b data-u="s">--</b><small>SEG</small></div></div>`}
+      ${S.config.himno ? `<button class="music ${MUSIC.on ? 'on' : ''}" data-act="music">${MUSIC.on ? '<span class="eq"><i></i><i></i><i></i></span>' : '<span>🔊</span>'}<b>${MUSIC.loading ? 'Cargando…' : MUSIC.on ? 'Silenciar' : 'Poner ambiente'}</b></button>` : ''}
     </div></div>`;
 
   if (IS_ADMIN) h += `<div class="quick">
@@ -610,7 +612,7 @@ async function resultCanvas(m){
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 200, 10, W/2, 200, 560); g.addColorStop(0, 'rgba(245,194,43,.28)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // escudo
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=22'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=23'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 175, 112, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-112, 63, 224, 224); x.restore();
     x.lineWidth = 9; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 175, 114, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -653,7 +655,7 @@ async function seasonCanvas(s){
   let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.6, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 470, 10, W/2, 470, 520); g.addColorStop(0, 'rgba(245,194,43,.35)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=22'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=23'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 140, 84, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-84, 56, 168, 168); x.restore();
     x.lineWidth = 7; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 140, 86, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center';
@@ -1430,7 +1432,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v22<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v23<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -1965,6 +1967,11 @@ PAGES.ajustes = () => {
     <div class="card"><div class="h2" style="margin-top:0">Foto de portada</div>
       ${S.config.heroPhoto ? `<div style="height:130px;border-radius:14px;background:center/cover url('${esc(S.config.heroPhoto)}');margin-bottom:10px;border:1px solid var(--b2)"></div>` : '<p class="tiny mu" style="margin-bottom:10px">Pon una foto vuestra (del campo, del equipo…) de fondo en el cartel de la portada.</p>'}
       <div class="row2"><button class="btn ghost" data-act="heroPhoto">📸 ${S.config.heroPhoto ? 'Cambiar' : 'Subir foto'}</button>${S.config.heroPhoto ? '<button class="btn danger" data-act="heroPhotoDel">Quitar</button>' : '<span></span>'}</div></div>
+    <div class="card"><div class="h2" style="margin-top:0">🎵 Música de la portada</div>
+      ${S.config.himno ? `<div class="alert ok" style="margin-bottom:10px">🎵 <span><b>${esc(S.config.himno.name || 'Canción')}</b><br><span class="tiny">${(S.config.himno.size / 1048576).toFixed(1)} MB · sale el botón 🔊 en la portada</span></span></div>`
+        : '<p class="tiny mu" style="margin-bottom:10px">Sube un MP3 y en la portada saldrá un botón 🔊 para ponerla. Suena solo si alguien lo pulsa, y se puede silenciar. Máximo 6 MB (unos 4-5 minutos).</p>'}
+      <div class="row2"><button class="btn ghost" data-act="himnoUp">🎵 ${S.config.himno ? 'Cambiar canción' : 'Subir canción'}</button>${S.config.himno ? '<button class="btn danger" data-act="himnoDel">Quitar</button>' : '<span></span>'}</div>
+      <p class="tiny mu" style="margin-top:8px">Usa una canción vuestra o una con permiso para usarla: la web es pública.</p></div>
     <div class="card"><div class="h2" style="margin-top:0">PIN de administrador</div>
       <div class="grid2"><input class="inp" type="password" inputmode="numeric" id="cf-p1" placeholder="Nuevo PIN" autocomplete="new-password"><input class="inp" type="password" inputmode="numeric" id="cf-p2" placeholder="Repetir" autocomplete="new-password"></div>
       <p class="tiny mu" style="margin:8px 0 10px">Mínimo 4 cifras. Cambiarlo cierra la sesión en los demás móviles.</p>
@@ -2272,7 +2279,7 @@ async function baseCanvas(W, H){
 }
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 function glowAt(x, cx, cy, r, a = .3){ const g = x.createRadialGradient(cx, cy, 10, cx, cy, r); g.addColorStop(0, `rgba(245,194,43,${a})`); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=22'); if (!img) return;
+async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=23'); if (!img) return;
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore();
   x.lineWidth = Math.max(4, r / 14); x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.stroke(); }
 async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){
@@ -2613,6 +2620,42 @@ ACT.lineupImg = async () => { const m = S.activeMatch; if (!m) return; toast('�
   await showCanvas(await lineupCanvas(m), '📋 Alineación', `alineacion-${m.date || today()}.png`); };
 ACT.bLineupImg = async () => { const b = UI.builder; if (!b.A.length || !b.B.length) return; toast('🖼️ Preparando la imagen…', 1500);
   await showCanvas(await lineupCanvas({ ...draftMatch(), time: b.time, bajas: b.bajas }), '📋 Alineación', `alineacion-${b.date || today()}.png`); };
+
+
+// ── Música de la portada: solo suena si alguien pulsa el botón (y se puede silenciar)
+// La canción se guarda aparte (media/himno) y solo se descarga al darle a play.
+const MUSIC = { on:false, loading:false, audio:null };
+try { MUSIC.pref = localStorage.getItem('p3t_music'); } catch {}
+async function musicStart(){
+  if (MUSIC.loading) return;
+  if (!MUSIC.audio || MUSIC.ts !== S.config.himno?.ts){
+    MUSIC.loading = true; render(true);
+    let src = null; try { src = (await get(ref(db, 'media/himno'))).val(); } catch {}
+    MUSIC.loading = false;
+    if (!src){ toast('⚠️ No se pudo cargar la música'); render(true); return; }
+    MUSIC.audio?.pause(); MUSIC.audio = new Audio(src); MUSIC.audio.loop = true; MUSIC.audio.volume = .7; MUSIC.ts = S.config.himno?.ts;
+  }
+  try { await MUSIC.audio.play(); MUSIC.on = true; } catch { MUSIC.on = false; toast('Toca otra vez para poner la música'); }
+  render(true);
+}
+function musicStop(save = true){ MUSIC.audio?.pause(); MUSIC.on = false; if (save) try { localStorage.setItem('p3t_music', 'off'); } catch {} render(true); }
+ACT.music = () => { if (MUSIC.on) musicStop(); else { try { localStorage.setItem('p3t_music', 'on'); } catch {} musicStart(); } };
+// Si la última vez la dejó puesta, vuelve a sonar en cuanto toque la pantalla de la portada
+document.addEventListener('pointerdown', function once(e){
+  if (MUSIC.pref !== 'on' || !S.config.himno || UI.page !== 'inicio' || MUSIC.on || e.target.closest('[data-act=music]')) return;
+  document.removeEventListener('pointerdown', once); MUSIC.pref = null; musicStart();
+});
+ACT.himnoUp = needAdmin(() => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.mp3';
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return;
+    if (f.size > 6 * 1048576){ toast('⚠️ Ocupa demasiado (máx. 6 MB). Prueba con un MP3 más corto.', 4000); return; }
+    toast('⏳ Subiendo la canción…', 6000);
+    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+    try { await dbUpdate({ 'media/himno': data, 'config/himno': { name: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim(), size: f.size, ts: Date.now() } });
+      toast('✅ Canción subida: ya sale el botón 🔊 en la portada', 3500); } catch (e){ toast('⚠️ No se pudo subir: ' + e.message, 4000); } };
+  inp.click();
+});
+ACT.himnoDel = needAdmin(() => confirmBox('¿Quitar la música de la portada?', 'Quitar', async () => { musicStop(false); MUSIC.audio = null; await dbUpdate({ 'media/himno': null, 'config/himno': null }); toast('Música quitada'); }));
 
 // ════════════════════════════════════════════════════════════════
 //  ARRANQUE

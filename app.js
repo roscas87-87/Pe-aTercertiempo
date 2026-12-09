@@ -430,7 +430,7 @@ PAGES.inicio = () => {
     <div class="poster-bg ${S.config.heroPhoto ? '' : 'stripes'}" ${S.config.heroPhoto ? `style="background-image:url('${esc(S.config.heroPhoto)}')"` : ''}></div>
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
-      <div class="poster-club"><img src="/logo.jpg?v=21" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
+      <div class="poster-club"><img src="/logo.jpg?v=22" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
       <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
       <div class="poster-vs">
         <div class="pteam"><div class="pshirt">${shirt(PA.color)}</div><b>${esc(PA.name)}</b><small>${am?.scheduled ? plural(PA.players.length,'convocado') : ''}</small></div>
@@ -610,7 +610,7 @@ async function resultCanvas(m){
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 200, 10, W/2, 200, 560); g.addColorStop(0, 'rgba(245,194,43,.28)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // escudo
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=21'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=22'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 175, 112, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-112, 63, 224, 224); x.restore();
     x.lineWidth = 9; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 175, 114, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -653,7 +653,7 @@ async function seasonCanvas(s){
   let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.6, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 470, 10, W/2, 470, 520); g.addColorStop(0, 'rgba(245,194,43,.35)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=21'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=22'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 140, 84, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-84, 56, 168, 168); x.restore();
     x.lineWidth = 7; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 140, 86, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center';
@@ -681,10 +681,13 @@ async function seasonCanvas(s){
 }
 async function showCanvas(cv, title, fname){
   const url = cv.toDataURL('image/png'), blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], fname, { type:'image/png' });
+  const can = !!navigator.canShare?.({ files:[file] });
   const b = openSheet(title, `<img src="${url}" alt="" style="width:100%;border-radius:14px;border:1px solid var(--b2);display:block">
-    <div class="stack" style="margin-top:12px">${navigator.canShare?.({ files:[file] }) ? '<button class="btn wa full" id="ci-share">📲 Compartir imagen</button>' : ''}
-      <button class="btn ghost full" id="ci-dl">⬇️ Descargar imagen</button></div>`);
-  $('#ci-share', b)?.addEventListener('click', async () => { try { await navigator.share({ files:[file], text: `⚽ ${cfg().name}` }); } catch {} });
+    <div class="stack" style="margin-top:12px">${can ? `<button class="btn wa full" id="ci-share">📲 Mandar al grupo de WhatsApp</button>
+      <p class="tiny mu center" style="margin:-2px 0 2px">Se abre el menú de compartir: elige <b>WhatsApp</b> → el grupo → enviar.</p>` : ''}
+      <button class="btn ghost full" id="ci-dl">⬇️ Descargar imagen</button>
+      ${can ? '' : '<p class="tiny mu center">Desde el ordenador: descárgala y arrástrala al chat del grupo en WhatsApp Web.</p>'}</div>`);
+  $('#ci-share', b)?.addEventListener('click', async () => { try { await navigator.share({ files:[file] }); } catch {} });
   $('#ci-dl', b).onclick = () => { const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); };
 }
 ACT.seasonImg = async k => { const s = seasonObj(k); if (!s) return; toast('🖼️ Preparando la imagen…', 1500);
@@ -692,16 +695,7 @@ ACT.seasonImg = async k => { const s = seasonObj(k); if (!s) return; toast('🖼
 ACT.resultImg = async k => {
   const m = {...S.matches[k], _key:k}; if (!S.matches[k]) return;
   toast('🖼️ Preparando la imagen…', 1500);
-  const cv = await resultCanvas(m), url = cv.toDataURL('image/png');
-  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-  const file = new File([blob], `resultado-${m.date || today()}.png`, { type:'image/png' });
-  const b = openSheet('🖼️ Imagen del resultado', `<img src="${url}" alt="Resultado" style="width:100%;border-radius:14px;border:1px solid var(--b2);display:block">
-    <div class="stack" style="margin-top:12px">
-      ${navigator.canShare?.({ files:[file] }) ? '<button class="btn wa full" id="ri-share">📲 Compartir imagen</button>' : ''}
-      <button class="btn ghost full" id="ri-dl">⬇️ Descargar imagen</button>
-      <p class="tiny mu center">Descárgala y mándala al grupo como una foto.</p></div>`);
-  $('#ri-share', b)?.addEventListener('click', async () => { try { await navigator.share({ files:[file], text: `⚽ ${cfg().name}` }); } catch {} });
-  $('#ri-dl', b).onclick = () => { const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); };
+  await showCanvas(await resultCanvas(m), '🖼️ Imagen del resultado', `resultado-${m.date || today()}.png`);
 };
 
 // ── Crear partido (solo admin)
@@ -792,7 +786,7 @@ function builderView(){
         <button class="btn ghost full" data-act="bDirect">🏁 Ya se jugó: poner resultado</button>
         <button class="btn ghost full sm" data-act="bStart">🔴 Empezar ya en directo (opcional)</button>
         ${b.editing ? `<button class="btn danger full sm" data-act="bCancelEdit">✕ Descartar cambios</button>` : ''}
-        <div class="row2"><button class="btn ghost" data-act="bShare">📲 Enviar equipos</button><button class="btn ghost" data-act="bRedo">🔄 Rehacer</button></div>
+        <div class="row2"><button class="btn ghost" data-act="bLineupImg">🖼️ Imagen equipos</button><button class="btn ghost" data-act="bRedo">🔄 Rehacer</button></div>
         <button class="btn ghost full sm" data-act="bBack">← Cambiar convocados</button>
       </div>`;
     return h;
@@ -857,7 +851,7 @@ ACT.bSchedule = needAdmin(async () => {
   await set(ref(db, 'activeMatch'), m);
   resetBuilder(); UI.partidosTab = 'directo'; render(true);
   const sb = openSheet(was ? '✅ Cambios guardados' : '📅 ¡Convocatoria publicada!', `<p class="mu" style="margin-bottom:14px">Todos los que entren en la web ven ya los equipos y la alineación del <b class="cap">${fDay(m.date)}</b>.</p>
-    <button class="btn wa full" id="sc-wa">📲 Mandar los equipos al grupo</button><button class="btn ghost full" style="margin-top:8px" id="sc-ok">Cerrar</button>`);
+    <button class="btn wa full" data-act="lineupImg">🖼️ Mandar la alineación al grupo</button><button class="btn ghost full" style="margin-top:8px" id="sc-wa">📝 Mandar equipos en texto</button><button class="btn ghost full sm" style="margin-top:8px" id="sc-ok">Cerrar</button>`);
   $('#sc-wa', sb).onclick = () => shareTeams(m); $('#sc-ok', sb).onclick = closeSheet;
 });
 ACT.bCancelEdit = () => { resetBuilder(); UI.partidosTab = 'directo'; render(true); };
@@ -982,11 +976,12 @@ function scheduledView(m){
     ${IS_ADMIN ? `<div class="stack" style="margin-bottom:12px">
       <button class="btn gold full" data-act="liveFinish">🏁 Poner resultado final</button>
       <p class="tiny mu center" style="margin:-2px 0 2px">Al acabar el partido: goles, asistencias, tarjetas, MVP y cambios de última hora.</p>
-      <div class="row2"><button class="btn wa" data-act="liveShare">📲 Al grupo</button><button class="btn ghost" data-act="schEdit">✏️ Convocados</button></div>
+      <div class="row2"><button class="btn wa" data-act="lineupImg">🖼️ Alineación al grupo</button><button class="btn ghost" data-act="schEdit">✏️ Convocados</button></div>
+      <button class="btn ghost full sm" data-act="liveShare">📝 Mandar equipos en texto</button>
       <button class="btn ghost full sm" data-act="waImport">📋 Rehacer con la lista de WhatsApp</button>
       <button class="btn ghost full sm" data-act="schLive">🔴 Llevar el marcador en directo (opcional)</button>
       <p class="tiny mu center">Toca ⇄ para cambiar a alguien de equipo y C para el capitán.</p></div>` : ''}
-    <div class="h2" style="margin-top:4px">Alineación</div>
+    <div class="h2" style="margin-top:4px">Alineación${IS_ADMIN ? '' : `<button class="more" data-act="lineupImg">🖼️ Imagen</button>`}</div>
     <div class="grid2">${col(A,'A')}${col(B,'B')}</div>
     ${m.bajas?.length ? `<div class="alert red" style="margin-top:10px">❌ <span><b>Bajas:</b> ${m.bajas.map(esc).join(', ')}</span></div>` : ''}
     <div class="pitch">${pitchSvg(A.players, B.players, A.color, B.color)}</div>
@@ -1435,7 +1430,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v21<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v22<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -2277,7 +2272,7 @@ async function baseCanvas(W, H){
 }
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 function glowAt(x, cx, cy, r, a = .3){ const g = x.createRadialGradient(cx, cy, 10, cx, cy, r); g.addColorStop(0, `rgba(245,194,43,${a})`); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=21'); if (!img) return;
+async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=22'); if (!img) return;
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore();
   x.lineWidth = Math.max(4, r / 14); x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.stroke(); }
 async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){
@@ -2584,6 +2579,40 @@ async function galleryLoad(k){
       inp.click(); }
   };
 }
+
+
+// ── Imagen de la alineación (convocatoria) para el grupo
+async function lineupCanvas(m){
+  const A = teamInfo(m,'A'), B = teamInfo(m,'B'), W = 1080, H = 1350, { cv, x } = await baseCanvas(W, H), c = cfg();
+  await headAt(x, W, `${fDay(m.date)} · ${m.time || c.time} h`);
+  x.fillStyle = '#fff'; x.font = `84px ${CFD}`; x.fillText('CONVOCATORIA', W / 2, 248);
+  // leyenda de equipos
+  x.font = `800 26px ${CFB}`; const la = `${A.name.toUpperCase()} · ${A.players.length}`, lb = `${B.name.toUpperCase()} · ${B.players.length}`;
+  const wa_ = x.measureText(la).width + 44, wb = x.measureText(lb).width + 44, gap = 20, lx = (W - wa_ - wb - gap) / 2;
+  rrect(x, lx, 268, wa_, 40, 20, A.color); rrect(x, lx + wa_ + gap, 268, wb, 40, 20, B.color);
+  x.fillStyle = '#111'; x.fillText(la, lx + wa_ / 2, 297); x.fillText(lb, lx + wa_ + gap + wb / 2, 297);
+  const PX = 50, PY = 324, PW = W - 100, PH = m.bajas?.length ? 930 : 966;
+  const g = x.createLinearGradient(0, PY, 0, PY + PH); g.addColorStop(0, '#14532d'); g.addColorStop(1, '#0f3d22'); rrect(x, PX, PY, PW, PH, 30, g);
+  x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,.035)'; for (let i = 0; i < 10; i += 2) x.fillRect(PX, PY + i * PH / 10, PW, PH / 10); x.restore();
+  x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 4; x.strokeRect(PX + 24, PY + 24, PW - 48, PH - 48);
+  x.beginPath(); x.moveTo(PX + 24, PY + PH / 2); x.lineTo(PX + PW - 24, PY + PH / 2); x.stroke(); x.beginPath(); x.arc(W / 2, PY + PH / 2, 70, 0, Math.PI * 2); x.stroke();
+  x.strokeRect(W / 2 - 160, PY + 24, 320, 90); x.strokeRect(W / 2 - 160, PY + PH - 114, 320, 90);
+  const rowsOf = keys => POS.map(p => keys.filter(k => (S.players[k]?.pos || 'Centrocampista') === p)).filter(l => l.length);
+  const span = PH / 2 - 150;
+  const half = async (T, top) => { const rows = rowsOf(T.players), n = rows.length;
+    for (let ri = 0; ri < n; ri++){ const t = n > 1 ? ri / (n - 1) : .5, y = top ? PY + 66 + t * span : PY + PH - 84 - t * span, r = rows[ri];
+      for (let ci = 0; ci < r.length; ci++){ const k = r[ci], cx = PX + PW / (r.length + 1) * (ci + 1);
+        await faceAt(x, k, cx, y - 8, 36, T.color);
+        x.font = `800 23px ${CFB}`; x.textAlign = 'center'; const nm = pName(k) + (T.captain === k ? ' (C)' : ''), w = Math.min(200, x.measureText(nm).width + 24);
+        rrect(x, cx - w / 2, y + 30, w, 34, 17, 'rgba(0,0,0,.65)'); x.fillStyle = '#fff'; x.fillText(nm, cx, y + 55, 184); } } };
+  await half(A, true); await half(B, false);
+  if (m.bajas?.length){ x.fillStyle = '#ff8a8f'; x.font = `700 26px ${CFB}`; x.textAlign = 'center'; x.fillText('❌ Bajas: ' + m.bajas.join(', '), W / 2, PY + PH + 38, W - 90); }
+  footAt(x, W, H); return cv;
+}
+ACT.lineupImg = async () => { const m = S.activeMatch; if (!m) return; toast('🖼️ Preparando la imagen…', 1500);
+  await showCanvas(await lineupCanvas(m), '📋 Alineación', `alineacion-${m.date || today()}.png`); };
+ACT.bLineupImg = async () => { const b = UI.builder; if (!b.A.length || !b.B.length) return; toast('🖼️ Preparando la imagen…', 1500);
+  await showCanvas(await lineupCanvas({ ...draftMatch(), time: b.time, bajas: b.bajas }), '📋 Alineación', `alineacion-${b.date || today()}.png`); };
 
 // ════════════════════════════════════════════════════════════════
 //  ARRANQUE

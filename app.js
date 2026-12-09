@@ -334,7 +334,7 @@ ACT.go = p => { location.hash = '#/' + p; };
 // ════════════════════════════════════════════════════════════════
 PAGES.inicio = () => {
   const c = cfg(), act = activeSeason(), ms = matchesOf(act), am = S.activeMatch;
-  const nm = nextMatchDate(), days = Math.round((new Date(nm).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 864e5);
+  const nm = am?.scheduled ? new Date(am.date + 'T' + (am.time || c.time)) : nextMatchDate(), days = Math.round((new Date(nm).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 864e5);
   const ps = players();
   let h = `<div class="hero"><div class="hero-stripes"></div><div class="hero-glow"></div><div class="hero-in">
     <img class="hero-logo" src="/logo.jpg" alt="Escudo Peña Tercer Tiempo" width="128" height="128">
@@ -342,7 +342,7 @@ PAGES.inicio = () => {
     <div class="hero-meta">${plural(ps.length,'jugador','jugadores')}${act ? ' · ' + esc(act.name) : ''}</div>
     <div class="next"><div class="big">${days === 0 ? '¡HOY!' : days}${days ? '<small>' + (days === 1 ? 'DÍA' : 'DÍAS') + '</small>' : ''}</div>
       <div><div class="tiny mu" style="font-weight:800;letter-spacing:.6px">PRÓXIMO PARTIDO</div>
-      <div style="font-weight:800;font-size:15px" class="cap">${nm.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})} · ${esc(c.time)}</div></div></div>
+      <div style="font-weight:800;font-size:15px" class="cap">${nm.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})} · ${esc(am?.scheduled ? (am.time || c.time) : c.time)}</div></div></div>
   </div></div>`;
 
   if (IS_ADMIN) h += `<div class="quick">
@@ -354,7 +354,13 @@ PAGES.inicio = () => {
   ps.filter(p => p.bday && p.bday.slice(5) === md).forEach(p =>
     h += `<div class="alert info">🎂 <span>¡Hoy es el cumpleaños de <b>${esc(p.name)}</b>! Felicidades 🎉</span></div>`);
 
-  if (am && !am.mvpVoting) h += `<div class="card redish tap" data-act="go" data-arg="partidos">
+  if (am?.scheduled){ const A = teamInfo(am,'A'), B = teamInfo(am,'B');
+    h += `<div class="card goldish tap" data-act="go" data-arg="partidos">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="bdg warn">📅 Convocatoria</span><span class="tiny mu cap">${fDay(am.date)} · ${esc(am.time || c.time)}</span></div>
+      <div class="grid2" style="margin-top:12px">${[A,B].map(T => `<div><div class="small" style="font-weight:800;color:${esc(T.color)};margin-bottom:5px">${esc(T.name)} · ${T.players.length}</div>
+        <div class="small" style="line-height:1.7;color:#dccfd2">${T.players.map(k => esc(pName(k)) + (T.captain === k ? ' <span class="gold">(C)</span>' : '')).join('<br>')}</div></div>`).join('')}</div>
+      <div class="small gold" style="margin-top:10px;font-weight:700">Ver alineación →</div></div>`; }
+  if (am && !am.mvpVoting && !am.scheduled) h += `<div class="card redish tap" data-act="go" data-arg="partidos">
     <div class="live" style="margin-bottom:8px"><i></i> EN JUEGO</div>${scoreLine(am)}</div>`;
 
   const last = ms[ms.length - 1] || allMatches().slice(-1)[0];
@@ -412,8 +418,8 @@ function matchCard(m, j){
 PAGES.partidos = () => {
   const am = S.activeMatch;
   const tabs = [];
-  if (IS_ADMIN && !am) tabs.push(['nuevo','➕ Nuevo']);
-  if (am) tabs.push(['directo', am.mvpVoting ? '⭐ Pendiente' : '🔴 En juego']);
+  if (IS_ADMIN && (!am || (am.scheduled && UI.builder.editing))) tabs.push(['nuevo', am ? '✏️ Editando' : '➕ Nuevo']);
+  if (am) tabs.push(['directo', am.mvpVoting ? '⭐ Pendiente' : am.scheduled ? '📅 Próximo' : '🔴 En juego']);
   tabs.push(['historial','📋 Jornadas']);
   if (!tabs.some(t => t[0] === UI.partidosTab)) UI.partidosTab = am ? 'directo' : IS_ADMIN ? 'nuevo' : 'historial';
   let h = `<div class="h1">Partidos</div><div class="tabs">${tabs.map(([k,l]) => `<button class="${UI.partidosTab===k?'on':''}" data-act="ptab" data-arg="${k}">${l}</button>`).join('')}</div>`;
@@ -506,7 +512,7 @@ const pickCap = keys => { const nonGk = keys.filter(k => S.players[k]?.pos !== '
 
 function builderView(){
   const b = UI.builder, c = cfg();
-  if (!b.date) b.date = today();
+  if (!b.date) b.date = ymd(nextMatchDate());
   const act = activeSeason(), okP = players().filter(p => !p.lesionado && !p.sancionado), out = players().filter(p => p.lesionado || p.sancionado);
   const avail = okP.filter(p => inRoster(act, p._key)), others = okP.filter(p => !inRoster(act, p._key));
   for (const k of [...b.sel]) if (!S.players[k] && !S.guests[k]) b.sel.delete(k);
@@ -529,8 +535,11 @@ function builderView(){
       <div class="grid2">${col(b.A,'A')}${col(b.B,'B')}</div>
       <div class="pitch">${pitchSvg(b.A, b.B, c.teamA.color, c.teamB.color)}</div>
       <div class="stack">
-        <button class="btn primary full" data-act="bStart">🔴 Empezar partido en directo</button>
-        <button class="btn gold full" data-act="bDirect">📝 Ya se jugó: poner resultado</button>
+        <button class="btn primary full" data-act="bSchedule">📅 ${b.editing ? 'Guardar cambios' : 'Publicar convocatoria'}</button>
+        <p class="tiny mu center" style="margin:-2px 0 4px">Queda guardado y todos ven los equipos en la web. El día del partido lo empiezas o pones el resultado.</p>
+        <button class="btn ghost full" data-act="bStart">🔴 Empezar ya en directo</button>
+        <button class="btn ghost full" data-act="bDirect">📝 Ya se jugó: poner resultado</button>
+        ${b.editing ? `<button class="btn danger full sm" data-act="bCancelEdit">✕ Descartar cambios</button>` : ''}
         <div class="row2"><button class="btn ghost" data-act="bShare">📲 Enviar equipos</button><button class="btn ghost" data-act="bRedo">🔄 Rehacer</button></div>
         <button class="btn ghost full sm" data-act="bBack">← Cambiar convocados</button>
       </div>`;
@@ -568,8 +577,13 @@ ACT.bAll = () => { const b = UI.builder, act = activeSeason(), av = players().fi
   b.sel = b.sel.size === av.length ? new Set() : new Set(av.map(p => p._key)); render(true); };
 ACT.bMethod = m => { UI.builder.method = m; if (UI.builder.built) ACT.bRedo(); else render(true); };
 ACT.bLastDay = () => { UI.builder.date = lastMatchDay(); render(true); };
-ACT.bMake = () => { const b = UI.builder; [b.A, b.B] = makeTeams([...b.sel], b.method); b.capA = pickCap(b.A); b.capB = pickCap(b.B); b.built = true; render(true); };
-ACT.bRedo = () => ACT.bMake();
+ACT.bMake = () => { const b = UI.builder;
+  if (b.editing && (b.A.length || b.B.length)){ // editando una convocatoria: se respetan los equipos y los nuevos van al equipo con menos
+    b.A = b.A.filter(k => b.sel.has(k)); b.B = b.B.filter(k => b.sel.has(k));
+    [...b.sel].filter(k => !b.A.includes(k) && !b.B.includes(k)).forEach(k => (b.A.length <= b.B.length ? b.A : b.B).push(k));
+    if (!b.A.includes(b.capA)) b.capA = pickCap(b.A); if (!b.B.includes(b.capB)) b.capB = pickCap(b.B);
+    b.built = true; render(true); return; } [b.A, b.B] = makeTeams([...b.sel], b.method); b.capA = pickCap(b.A); b.capB = pickCap(b.B); b.built = true; render(true); };
+ACT.bRedo = () => { const b = UI.builder; [b.A, b.B] = makeTeams([...b.sel], b.method); b.capA = pickCap(b.A); b.capB = pickCap(b.B); b.built = true; render(true); };
 ACT.bBack = () => { UI.builder.built = false; render(true); };
 ACT.bMove = k => { const b = UI.builder;
   if (b.A.includes(k)){ b.A = b.A.filter(x => x !== k); b.B.push(k); if (b.capA === k) b.capA = pickCap(b.A); }
@@ -584,8 +598,19 @@ function draftMatch(){
     scoreA:0, scoreB:0 };
 }
 function resetBuilder(){ UI.builder = { date:null, sel:new Set(), method:UI.builder.method, A:[], B:[], capA:null, capB:null, built:false }; }
+ACT.bSchedule = needAdmin(async () => {
+  if (S.activeMatch && !S.activeMatch.scheduled){ toast('⚠️ Hay un partido en juego'); return; }
+  const b = UI.builder; if (!b.A.length || !b.B.length){ toast('⚠️ Cada equipo necesita jugadores'); return; }
+  const was = !!b.editing, m = { ...draftMatch(), scheduled: true, time: S.activeMatch?.time || cfg().time, createdAt: S.activeMatch?.createdAt || Date.now() };
+  await set(ref(db, 'activeMatch'), m);
+  resetBuilder(); UI.partidosTab = 'directo'; render(true);
+  const sb = openSheet(was ? '✅ Cambios guardados' : '📅 ¡Convocatoria publicada!', `<p class="mu" style="margin-bottom:14px">Todos los que entren en la web ven ya los equipos y la alineación del <b class="cap">${fDay(m.date)}</b>.</p>
+    <button class="btn wa full" id="sc-wa">📲 Mandar los equipos al grupo</button><button class="btn ghost full" style="margin-top:8px" id="sc-ok">Cerrar</button>`);
+  $('#sc-wa', sb).onclick = () => shareTeams(m); $('#sc-ok', sb).onclick = closeSheet;
+});
+ACT.bCancelEdit = () => { resetBuilder(); UI.partidosTab = 'directo'; render(true); };
 ACT.bStart = needAdmin(async () => {
-  if (S.activeMatch){ toast('⚠️ Ya hay un partido en juego'); return; }
+  if (S.activeMatch && !S.activeMatch.scheduled){ toast('⚠️ Ya hay un partido en juego'); return; }
   const b = UI.builder; if (!b.A.length || !b.B.length){ toast('⚠️ Cada equipo necesita jugadores'); return; }
   await set(ref(db, 'activeMatch'), { ...draftMatch(), startedAt: Date.now() });
   resetBuilder(); UI.partidosTab = 'directo'; toast('🔴 ¡Partido en juego!');
@@ -626,6 +651,7 @@ function pitchSvg(aKeys, bKeys, colA, colB){
 function liveView(){
   const m = S.activeMatch; if (!m) return '<div class="empty"><div class="i">⚽</div><p>No hay partido en juego</p></div>';
   if (m.mvpVoting) return legacyVotingView(m);
+  if (m.scheduled) return scheduledView(m);
   const A = teamInfo(m,'A'), B = teamInfo(m,'B');
   const side = (T, s) => `<div class="col"><div class="tn" style="color:${esc(T.color)}"><span style="width:10px;height:10px;border-radius:50%;background:${esc(T.color)}"></span>${esc(T.name)}</div>
     ${IS_ADMIN ? `<div class="step big"><button data-act="liveScore" data-arg="${s}|-1">−</button><b>${m['score'+s] || 0}</b><button data-act="liveScore" data-arg="${s}|1">+</button></div>`
@@ -642,7 +668,40 @@ ACT.liveScore = needAdmin(arg => { const [s, d] = arg.split('|'), f = 'score' + 
   update(ref(db, 'activeMatch'), { [f]: Math.max(0, (m[f] || 0) + +d) }); });
 ACT.liveFinish = needAdmin(() => S.activeMatch && matchEditor('finish', S.activeMatch));
 ACT.liveShare = () => S.activeMatch && shareTeams(S.activeMatch);
-ACT.liveCancel = needAdmin(() => confirmBox('¿Cancelar el partido en juego? No se guardará nada.', 'Cancelar partido', async () => {
+function scheduledView(m){
+  const A = teamInfo(m,'A'), B = teamInfo(m,'B'), n = A.players.length + B.players.length;
+  const col = (T, side) => `<div class="teamcol"><h4 style="color:${esc(T.color)}"><span style="width:10px;height:10px;border-radius:50%;background:${esc(T.color)}"></span>${esc(T.name)}<span class="mu" style="margin-left:auto">${T.players.length}</span></h4>
+    ${T.players.map(k => `<div class="trow">${ava({...person(k),_key:k},24)}<span class="nm">${esc(pName(k))}${guestTag(k)}${!IS_ADMIN && T.captain===k ? ' <span class="gold">(C)</span>' : ''}</span>
+      ${IS_ADMIN ? `<button class="${T.captain===k?'capon':''}" data-act="schCap" data-arg="${side}|${esc(k)}" title="Capitán">C</button><button data-act="schMove" data-arg="${esc(k)}" title="Cambiar de equipo">⇄</button>` : ''}</div>`).join('')}</div>`;
+  return `<div class="board center"><span class="bdg warn">📅 Próximo partido</span>
+      <div style="font-family:var(--fd);font-size:32px;letter-spacing:1px;margin-top:10px" class="cap">${fDay(m.date)}</div>
+      <div class="mu small">${esc(m.time || cfg().time)} · ${plural(n,'convocado')}</div></div>
+    ${IS_ADMIN ? `<div class="stack" style="margin-bottom:12px">
+      <div class="row2"><button class="btn primary" data-act="schLive">🔴 Empezar</button><button class="btn gold" data-act="liveFinish">📝 Resultado</button></div>
+      <div class="row2"><button class="btn wa" data-act="liveShare">📲 Al grupo</button><button class="btn ghost" data-act="schEdit">✏️ Convocados</button></div>
+      <p class="tiny mu center">Toca ⇄ para cambiar a alguien de equipo y C para el capitán.</p></div>` : ''}
+    <div class="h2" style="margin-top:4px">Alineación</div>
+    <div class="grid2">${col(A,'A')}${col(B,'B')}</div>
+    <div class="pitch">${pitchSvg(A.players, B.players, A.color, B.color)}</div>
+    ${IS_ADMIN ? `<button class="btn danger full sm" data-act="liveCancel">✕ Anular convocatoria</button>` : ''}`;
+}
+ACT.schMove = needAdmin(async k => {
+  const m = S.activeMatch; if (!m?.scheduled) return;
+  let A = [...(m.teamA?.players||[])], B = [...(m.teamB?.players||[])], capA = m.teamA?.captain || '', capB = m.teamB?.captain || '';
+  if (A.includes(k)){ A = A.filter(x => x !== k); B.push(k); if (capA === k) capA = pickCap(A) || ''; }
+  else { B = B.filter(x => x !== k); A.push(k); if (capB === k) capB = pickCap(B) || ''; }
+  await update(ref(db, 'activeMatch'), { 'teamA/players': A, 'teamB/players': B, 'teamA/captain': capA, 'teamB/captain': capB });
+});
+ACT.schCap = needAdmin(async arg => { const [side, k] = arg.split('|'); if (!S.activeMatch?.scheduled) return;
+  await update(ref(db, 'activeMatch'), { [`team${side}/captain`]: k }); });
+ACT.schLive = needAdmin(async () => { await update(ref(db, 'activeMatch'), { scheduled: null, startedAt: Date.now() }); toast('🔴 ¡Partido en juego!'); });
+ACT.schEdit = needAdmin(() => {
+  const m = S.activeMatch; if (!m?.scheduled) return;
+  const A = [...(m.teamA?.players||[])], B = [...(m.teamB?.players||[])];
+  UI.builder = { date: m.date, sel: new Set([...A, ...B]), method: UI.builder.method, A, B, capA: m.teamA?.captain || null, capB: m.teamB?.captain || null, built: false, editing: true };
+  UI.partidosTab = 'nuevo'; render(true);
+});
+ACT.liveCancel = needAdmin(() => confirmBox(S.activeMatch?.scheduled ? '¿Anular la convocatoria? Desaparecerá de la web.' : '¿Cancelar el partido en juego? No se guardará nada.', S.activeMatch?.scheduled ? 'Anular' : 'Cancelar partido', async () => {
   await remove(ref(db, 'activeMatch')); toast('Partido cancelado'); }));
 // Partidos que se quedaron con la votación MVP de la versión antigua
 function legacyVotingView(m){
@@ -709,9 +768,9 @@ function matchEditor(mode, m, key){
     try {
       if (mode === 'edit'){ await update(ref(db, 'matches/' + key), fields); closeAllSheets(); toast('✅ Partido actualizado'); return; }
       const act = activeSeason(), k = newKey('matches');
-      const { startedAt, mvpVoting, mvpCandidates, matchRecord, matchKey, ...base } = m;
+      const { startedAt, mvpVoting, mvpCandidates, matchRecord, matchKey, scheduled, createdAt, ...base } = m;
       const rec = { ...base, ...fields, savedAt: Date.now(), ...(act ? { seasonId: act._key } : {}) };
-      const upd = { ['matches/' + k]: rec }; if (mode === 'finish') upd.activeMatch = null;
+      const upd = { ['matches/' + k]: rec }; if (mode === 'finish' || (mode === 'direct' && UI.builder.editing)) upd.activeMatch = null;
       if (act?.roster) [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (S.players[p] && !isGuest(p) && !act.roster[p]) upd[`seasons/${act._key}/roster/${p}`] = true; });
       [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (isGuest(p)) upd[`${S.players[p] ? 'players' : 'guests'}/${p}/lastPlayed`] = rec.date; });
       await dbUpdate(upd);
@@ -925,7 +984,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>📢</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v8<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v9<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Temporadas
 PAGES.temporadas = () => {

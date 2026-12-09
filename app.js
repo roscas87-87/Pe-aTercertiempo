@@ -253,14 +253,21 @@ function summary(s){
 }
 const backupOld = () => !S.config.lastBackup || (Date.now() - dt(S.config.lastBackup).getTime()) / 864e5 > 30;
 // Media del cromo (pública): solo con resultados reales, sin el nivel secreto del admin
-function ovr(k){
-  const c = career(k), n = c.played; if (!n) return 60;
+function ovr(k){ return ovrOf(k, career(k)); }
+function ovrOf(k, c){
+  const n = c.played; if (!n) return 60;
   const gk = (person(k).pos || '') === 'Portero', ppg = c.pts / n;
   const perf = ppg + Math.min(.3, c.mvp / n * 1.2) + (gk
     ? Math.min(.6, Math.max(0, (3 - c.conceded / n) * .2)) + Math.min(.3, c.clean / n * .9)   // portero: encajar poco y porterías a cero
     : Math.min(.6, c.goals / n * .25) + Math.min(.25, c.assists / n * .15));
   const r = (1.5 * 3 + perf * n) / (3 + n);
   return Math.max(45, Math.min(99, Math.round(52 + r * 14)));
+}
+// Cuánto ha subido/bajado la media en la última jornada (solo si la jugó)
+function ovrTrend(k){
+  const last = allMatches().slice(-1)[0]; if (!last || !sideOf(last, k)) return 0;
+  const c = {...career(k)}, x = blank(); addMatch(x, last, k); for (const f of Object.keys(x)) if (f !== 'form') c[f] -= x[f];
+  return ovr(k) - ovrOf(k, c);
 }
 const POS_AB = { Portero:'POR', Defensa:'DEF', Centrocampista:'MED', Delantero:'DEL' };
 function lastMvp(){ const m = allMatches().slice(-1)[0]; return m?.mvp || null; }
@@ -272,7 +279,7 @@ function futCard(p, big=false){
   const tag = tier === 'mvp' ? 'MVP DE LA JORNADA' : guest ? 'INVITADO' : '';
   return `<div class="fut ${tier} ${big ? 'big' : ''}" data-act="profile" data-arg="${esc(k)}">
     ${tag ? `<div class="fut-tag">${tag}</div>` : ''}
-    <div class="fut-top"><div class="fut-ovr">${big ? cnt(o) : o}</div><div class="fut-pos">${POS_AB[p.pos] || 'MED'}</div>${p.num ? `<div class="fut-ic" style="font-family:var(--fd);font-size:15px">#${esc(p.num)}</div>` : ''}</div>
+    <div class="fut-top"><div class="fut-ovr">${big ? cnt(o) : o}</div>${(() => { const tr = ovrTrend(k); return tr ? `<div class="fut-tr ${tr > 0 ? 'up' : 'dn'}">${tr > 0 ? '▲' : '▼'}${Math.abs(tr)}</div>` : ''; })()}<div class="fut-pos">${POS_AB[p.pos] || 'MED'}</div>${p.num ? `<div class="fut-ic" style="font-family:var(--fd);font-size:15px">#${esc(p.num)}</div>` : ''}</div>
     <div class="fut-ph">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="ini">${esc(ini)}</div>`}</div>
     <div class="fut-name">${esc(p.name)}</div>
     <div class="fut-at">
@@ -346,7 +353,7 @@ function openLogin(){
 //  RENDER / NAVEGACIÓN
 // ════════════════════════════════════════════════════════════════
 const PAGES = {};
-const SUBPAGES = ['calendario','noticias','caja','temporadas','muro','ajustes','estadisticas','normas'];
+const SUBPAGES = ['calendario','noticias','caja','temporadas','muro','ajustes','estadisticas','normas','fama','resumen'];
 function route(){
   const p = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   UI.page = PAGES[p] ? p : 'inicio';
@@ -500,7 +507,7 @@ function matchCard(m, j){
   const res = m.winner === 'draw' ? '⚖️ Empate' : `🏆 ${esc(m.winner === 'A' ? A.name : B.name)}`;
   const gl = goalsLine(m);
   return `<div class="mcard" data-act="matchDetail" data-arg="${esc(m._key)}">
-    <div class="mtop">${j ? `<span class="jtag">Jornada ${j}</span>` : ''}<span class="cap">${fDay(m.date)}</span></div>
+    <div class="mtop">${j ? `<span class="jtag">Jornada ${j}</span>` : ''}<span class="cap">${fDay(m.date)}${m.photos ? ` · 📸 ${m.photos}` : ''}</span></div>
     ${scoreLine(m)}
     <div class="mfoot">${res}${m.mvp ? ` · ⭐ MVP <b style="color:var(--tx)">${esc(pName(m.mvp))}</b>` : ''}${gl ? '<br>' + gl : ''}</div></div>`;
 }
@@ -550,8 +557,12 @@ ACT.matchDetail = k => {
       <div class="teamcol"><h4><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${esc(A.color)}"></span>${esc(A.name)}</h4>${plist(A)}</div>
       <div class="teamcol"><h4><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${esc(B.color)}"></span>${esc(B.name)}</h4>${plist(B)}</div>
     </div>
+    ${(() => { const na = newAch(m); return na.length ? `<div class="h2">🏅 Logros desbloqueados</div><div class="small" style="line-height:1.8">${na.map(x => `${x.a.i} <b>${esc(pName(x.k))}</b> · ${esc(x.a.n)}`).join('<br>')}</div>` : ''; })()}
+    <div id="gal-box"></div>
     <div class="row2" style="margin-top:14px"><button class="btn wa" data-act="shareResult" data-arg="${esc(k)}">📲 Texto</button><button class="btn gold" data-act="resultImg" data-arg="${esc(k)}">🖼️ Imagen</button></div>
+    <div class="row2" style="margin-top:8px"><button class="btn ghost" data-act="cronicaShow" data-arg="${esc(k)}">📰 Crónica</button>${m.mvp ? `<button class="btn ghost" data-act="mvpImg" data-arg="${esc(k)}">⭐ Jugador jornada</button>` : `<span></span>`}</div>
     ${IS_ADMIN ? `<div class="row2" style="margin-top:8px"><button class="btn ghost" data-act="editMatch" data-arg="${esc(k)}">✏️ Editar</button><button class="btn danger" data-act="delMatch" data-arg="${esc(k)}">🗑️ Borrar</button></div>` : ''}`);
+  galleryLoad(k);
 };
 // Multas por tarjeta: se apuntan en caja ligadas al partido; al editarlo o borrarlo se rehacen
 function finesUpd(matchKey, f){
@@ -564,7 +575,7 @@ function finesUpd(matchKey, f){
   return upd;
 }
 ACT.delMatch = needAdmin(k => confirmBox('¿Borrar este partido? Se quitará de la clasificación (y sus multas de la caja, si las hay).', 'Borrar', async () => {
-  await dbUpdate({ ['matches/' + k]: null, ...finesUpd(k, null) }); closeAllSheets(); toast('🗑️ Partido borrado');
+  await dbUpdate({ ['matches/' + k]: null, ['gallery/' + k]: null, ...finesUpd(k, null) }); closeAllSheets(); toast('🗑️ Partido borrado');
 }));
 
 function resultText(m){
@@ -715,7 +726,7 @@ function rating(k){
 }
 const stars = n => n ? '★'.repeat(n) + '<span style="opacity:.25">' + '★'.repeat(5 - n) + '</span>' : '';
 function makeTeams(keys, method){
-  const ps = keys.map(k => ({ k, pos: S.players[k]?.pos || 'Centrocampista', r: rating(k) }));
+  const ps = keys.map(k => ({ k, pos: posFor(k), r: rating(k) }));
   const nA = Math.ceil(ps.length / 2);
   const gk = ps.filter(p => p.pos === 'Portero'), rest = ps.filter(p => p.pos !== 'Portero');
   if (method === 'random'){ shuffle(gk); shuffle(rest); }
@@ -741,7 +752,10 @@ function makeTeams(keys, method){
   }
   return [A.map(p => p.k), B.map(p => p.k)];
 }
-const pickCap = keys => { const nonGk = keys.filter(k => S.players[k]?.pos !== 'Portero'); const pool = nonGk.length ? nonGk : keys; return pool[Math.random()*pool.length|0] || null; };
+// Si la lista de WhatsApp marca porteros (🧤), mandan esos; si no, la posición de la ficha
+function posFor(k){ const fg = UI.builder.gk, p = S.players[k]?.pos || 'Centrocampista';
+  return fg?.size ? (fg.has(k) ? 'Portero' : p === 'Portero' ? 'Centrocampista' : p) : p; }
+const pickCap = keys => { const nonGk = keys.filter(k => posFor(k) !== 'Portero'); const pool = nonGk.length ? nonGk : keys; return pool[Math.random()*pool.length|0] || null; };
 
 function builderView(){
   const b = UI.builder, c = cfg();
@@ -749,7 +763,7 @@ function builderView(){
   const act = activeSeason(), okP = players().filter(p => !p.lesionado && !p.sancionado), out = players().filter(p => p.lesionado || p.sancionado);
   const avail = okP.filter(p => inRoster(act, p._key)), others = okP.filter(p => !inRoster(act, p._key));
   for (const k of [...b.sel]) if (!S.players[k] && !S.guests[k]) b.sel.delete(k);
-  let h = `<div class="card">
+  let h = (b.built ? '' : `<button class="btn wa full" data-act="waImport" style="margin-bottom:12px">📋 Pegar la lista de WhatsApp</button>`) + `<div class="card">
     <div class="fg"><label class="fl">Fecha</label><div style="display:flex;gap:8px">
       <input class="inp" type="date" value="${esc(b.date)}" data-change="bDate" style="flex:1">
       <button class="btn ghost sm" data-act="bLastDay">📅 ${DAYS[c.day].slice(0,3)}</button></div></div>
@@ -837,7 +851,7 @@ function resetBuilder(){ UI.builder = { date:null, sel:new Set(), method:UI.buil
 ACT.bSchedule = needAdmin(async () => {
   if (S.activeMatch && !S.activeMatch.scheduled){ toast('⚠️ Hay un partido en juego'); return; }
   const b = UI.builder; if (!b.A.length || !b.B.length){ toast('⚠️ Cada equipo necesita jugadores'); return; }
-  const was = !!b.editing, m = { ...draftMatch(), scheduled: true, time: S.activeMatch?.time || cfg().time, createdAt: S.activeMatch?.createdAt || Date.now() };
+  const was = !!b.editing, bj = b.bajas ?? S.activeMatch?.bajas, m = { ...draftMatch(), scheduled: true, time: b.time || S.activeMatch?.time || cfg().time, createdAt: S.activeMatch?.createdAt || Date.now(), ...(bj?.length ? { bajas: bj } : {}) };
   await set(ref(db, 'activeMatch'), m);
   resetBuilder(); UI.partidosTab = 'directo'; render(true);
   const sb = openSheet(was ? '✅ Cambios guardados' : '📅 ¡Convocatoria publicada!', `<p class="mu" style="margin-bottom:14px">Todos los que entren en la web ven ya los equipos y la alineación del <b class="cap">${fDay(m.date)}</b>.</p>
@@ -966,9 +980,11 @@ function scheduledView(m){
     ${IS_ADMIN ? `<div class="stack" style="margin-bottom:12px">
       <div class="row2"><button class="btn primary" data-act="schLive">🔴 Empezar</button><button class="btn gold" data-act="liveFinish">📝 Resultado</button></div>
       <div class="row2"><button class="btn wa" data-act="liveShare">📲 Al grupo</button><button class="btn ghost" data-act="schEdit">✏️ Convocados</button></div>
+      <button class="btn ghost full sm" data-act="waImport">📋 Rehacer con la lista de WhatsApp</button>
       <p class="tiny mu center">Toca ⇄ para cambiar a alguien de equipo y C para el capitán.</p></div>` : ''}
     <div class="h2" style="margin-top:4px">Alineación</div>
     <div class="grid2">${col(A,'A')}${col(B,'B')}</div>
+    ${m.bajas?.length ? `<div class="alert red" style="margin-top:10px">❌ <span><b>Bajas:</b> ${m.bajas.map(esc).join(', ')}</span></div>` : ''}
     <div class="pitch">${pitchSvg(A.players, B.players, A.color, B.color)}</div>
     ${IS_ADMIN ? `<button class="btn danger full sm" data-act="liveCancel">✕ Anular convocatoria</button>` : ''}`;
 }
@@ -1072,6 +1088,7 @@ function matchEditor(mode, m, key){
         <p class="mu small center" style="margin-bottom:14px">${j ? `Jornada ${j} · ` : ''}la clasificación ya está actualizada.</p>
         <button class="btn gold full" data-act="resultImg" data-arg="${k}">🖼️ Imagen del resultado</button>
         <button class="btn wa full" style="margin-top:8px" data-act="shareResult" data-arg="${k}">📲 Mandar resultado en texto</button>
+        <button class="btn ghost full" style="margin-top:8px" data-act="cronicaShow" data-arg="${k}">📰 Crónica del partido</button>
         <button class="btn ghost full" style="margin-top:8px" id="ok-close">Cerrar</button>`);
       $('#ok-close', sb).onclick = closeSheet;
     } catch (err){ console.error(err); toast('⚠️ No se pudo guardar: ' + err.message, 4000); $('#ed-save', b).disabled = false; }
@@ -1168,6 +1185,8 @@ document.addEventListener('change', e => {
   if (k === 'rankSeason'){ UI.rankSeason = t.value === (activeSeason()?._key) ? null : t.value; render(true); }
   if (k === 'bDate'){ UI.builder.date = t.value; }
   if (k === 'pfilter'){ UI.playerFilter = t.value; render(true); }
+  if (k === 'tom'){ UI.tom = t.value; render(true); }
+  if (k === 'wyear'){ UI.wyear = t.value; render(true); }
 });
 
 // ════════════════════════════════════════════════════════════════
@@ -1254,11 +1273,15 @@ ACT.profile = k => {
       <div><b style="font-family:var(--fd);font-size:24px">${car.wins}</b><div class="tiny mu">VICTORIAS</div></div>
       <div><b style="font-family:var(--fd);font-size:24px">${car.goals}</b><div class="tiny mu">GOLES</div></div>
       <div><b style="font-family:var(--fd);font-size:24px">${car.mvp}</b><div class="tiny mu">MVP</div></div></div>
-    <div class="h2">Logros</div><div class="badges">${BADGES.map(x => `<div class="bitem ${x.t(car)?'':'off'}"><div>${x.i}</div>${x.n}</div>`).join('')}</div>
+    ${(() => { const got = achOf(k); return `<div class="h2">Logros <span class="mu small" style="font-family:var(--fb);letter-spacing:0">${got.size} de ${ACH.length}</span></div>
+      <div class="badges">${[...ACH].sort((a,b) => got.has(b.id) - got.has(a.id)).map(x => `<div class="bitem ${got.has(x.id)?'':'off'}"><div>${x.i}</div>${esc(x.n)}<small>${esc(x.d)}</small></div>`).join('')}</div>`; })()}
+    ${car.played ? `<div class="row2" style="margin-top:16px"><button class="btn ghost" data-act="h2h" data-arg="${esc(k)}">⚔️ Cara a cara</button><button class="btn gold" data-act="wrapped" data-arg="${esc(k)}|${wrapYearOf(k)}">🎁 Su ${wrapYearOf(k)}</button></div>` : ''}
     ${IS_ADMIN ? `<div class="stack" style="margin-top:18px"><button class="btn primary full" data-act="editPlayer" data-arg="${esc(k)}">✏️ Editar jugador</button>
       ${act ? `<button class="btn ghost full" data-act="adjustPts" data-arg="${esc(k)}">🎯 Ponerle puntos a mano en ${esc(act.name)}</button>` : ''}
       ${p.phone && p.pay !== 'pagado' && p.rol !== 'invitado' ? `<button class="btn wa full" data-act="remind" data-arg="${esc(k)}">📲 Recordarle la cuota</button>` : ''}</div>` : ''}`);
   b.parentElement.querySelector('.sheet-t').remove(); countUp(b);
+  const o = ovr(k); if (o >= 80 && o - ovrTrend(k) < 80){ try { const sk = 'p3t_oro_' + k + '_' + allMatches().slice(-1)[0]?._key;
+    if (!localStorage.getItem(sk)){ localStorage.setItem(sk, '1'); $('.fut', b)?.classList.add('promo'); setTimeout(() => { confetti(); toast(`🥇 ¡${esc(p.name)} sube a cromo de ORO!`, 3500); }, 600); } } catch {} }
 };
 // Radar de cualidades comparado con el mejor de la peña en cada apartado
 function radarSvg(k){
@@ -1363,11 +1386,13 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/caja"><span>${ic('wallet')}</span><b>Caja</b><small>Cuotas, gastos y saldo</small></a>
   <a href="#/estadisticas"><span>${ic('chart')}</span><b>Estadísticas</b><small>Parejas, rivales y récords</small></a>
   <a href="#/muro"><span>${ic('medal')}</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
+  <a href="#/fama"><span>${ic('trophy')}</span><b>Salón de la Fama</b><small>Récords de siempre</small></a>
+  <a href="#/resumen"><span>${ic('star')}</span><b>Resumen del año</b><small>El año de cada uno</small></a>
   <a href="#/calendario"><span>${ic('cal')}</span><b>Calendario</b><small>Eventos y quedadas</small></a>
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v18<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v19<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -1406,6 +1431,7 @@ PAGES.estadisticas = () => {
     <div class="tabs">${[['season', activeSeason() ? '🏁 ' + esc(activeSeason().name) : '🏁 Temporada'], ['all','📚 Histórico']].map(([k,l]) => `<button class="${(UI.statsScope||'season')===k?'on':''}" data-act="stScope" data-arg="${k}">${l}</button>`).join('')}</div>`;
   if (ms.length < 2) return h + `<div class="empty"><div class="i">📈</div><p>Hacen falta al menos 2 partidos en ${esc(label)} para sacar estadísticas.</p></div>`;
   const c = cfg(), minN = ms.length >= 8 ? 3 : 2;
+  h += `<div class="row2" style="margin-bottom:4px"><button class="btn ghost sm" data-act="go" data-arg="fama">🏛️ Salón de la Fama</button><button class="btn ghost sm" data-act="go" data-arg="resumen">🎁 Resumen del año</button></div>` + tomHtml();
   // Petos
   const aW = ms.filter(m => m.winner === 'A').length, bW = ms.filter(m => m.winner === 'B').length, dr = ms.length - aW - bW;
   const goals = ms.reduce((t,m) => t + (+m.scoreA||0) + (+m.scoreB||0), 0);
@@ -1434,9 +1460,15 @@ PAGES.estadisticas = () => {
   const pairRow = (p, good) => `<div class="prow"><div style="display:flex">${ava({...person(p.a),_key:p.a},34)}<div style="margin-left:-10px">${ava({...person(p.b),_key:p.b},34)}</div></div>
     <div class="pi"><div class="pn">${esc(pName(p.a))} + ${esc(pName(p.b))}</div><div class="ps">${p.v}V ${p.e}E ${p.d}D en ${plural(p.n,'partido')} juntos</div></div>
     <div class="center"><div style="font-family:var(--fd);font-size:26px;color:${good ? 'var(--ok)' : 'var(--bad)'}">${pct(good ? p.v : p.d, p.n)}%</div><div class="tiny mu">${good ? 'GANAN' : 'PIERDEN'}</div></div></div>`;
-  h += `<div class="h2">🤝 Parejas de oro</div><p class="tiny mu" style="margin:-4px 0 8px">Quién gana más cuando juegan en el mismo equipo (mínimo ${minN} partidos juntos).</p>`
+  h += `<div class="h2">🤝 Duplas mágicas</div><p class="tiny mu" style="margin:-4px 0 8px">Quién gana más cuando juegan en el mismo equipo (mínimo ${minN} partidos juntos).</p>`
     + (top.length ? top.map(p => pairRow(p, true)).join('') : '<div class="mu small">Aún no hay parejas que hayan coincidido bastante.</div>');
   if (worst.length) h += `<div class="h2">💔 Parejas gafadas</div>` + worst.map(p => pairRow(p, false)).join('');
+  // Conexiones de gol (pase de uno y gol del otro, apuntado en directo)
+  const conn = {}; ms.forEach(m => Object.values(m.events || {}).forEach(e => { if (e.k && e.a){ const kk = e.a + '|' + e.k; conn[kk] = (conn[kk] || 0) + 1; } }));
+  const cx = Object.entries(conn).filter(([, n]) => n >= 2).sort((a,b) => b[1] - a[1]).slice(0, 5);
+  if (cx.length) h += `<div class="h2">🎯 Conexiones de gol</div><p class="tiny mu" style="margin:-4px 0 8px">Quién le da más goles a quién (de los partidos en directo).</p>`
+    + cx.map(([kk, n]) => { const [a, g] = kk.split('|'); return `<div class="prow">${ava({...person(a),_key:a},34)}<div class="pi"><div class="pn">${esc(pName(a))} <span class="mu">→</span> ${esc(pName(g))}</div><div class="ps">${esc(pName(a))} pasa, ${esc(pName(g))} marca</div></div>
+      <div class="center"><div style="font-family:var(--fd);font-size:26px;color:var(--gold)">${n}</div><div class="tiny mu">GOLES</div></div></div>`; }).join('');
   // Bestias negras
   const riv = rivalsOf(ms).filter(r => r.d >= 2 && r.d > r.v).sort((a,b) => b.d - a.d || pct(b.d,b.n) - pct(a.d,a.n)).slice(0,6);
   h += `<div class="h2">😈 Bestias negras</div><p class="tiny mu" style="margin:-4px 0 8px">Jugadores que casi siempre pierden contra el mismo rival.</p>`
@@ -1528,7 +1560,8 @@ PAGES.temporadas = () => {
       ${t.length ? miniTable(t.slice(0,5)) : '<div class="alert info">Aún no hay partidos. ¡Al próximo partido arranca!</div>'}
       <button class="btn ghost full" style="margin-top:10px" data-act="go" data-arg="clasificacion">📊 Clasificación completa</button>
       ${IS_ADMIN ? `<div class="row2" style="margin-top:8px"><button class="btn ghost" data-act="seasonRoster">👥 Jugadores</button><button class="btn ghost" data-act="seasonEdit">✏️ Puntos iniciales</button></div>
-        <button class="btn gold full" style="margin-top:8px" data-act="seasonClose">🏁 Cerrar temporada</button>` : ''}</div>`;
+        <button class="btn gold full" style="margin-top:8px" data-act="seasonClose">🏁 Cerrar temporada</button>` : ''}
+      ${ms.length >= 2 ? `<button class="btn ghost full" style="margin-top:8px" data-act="gala" data-arg="${esc(act._key)}">🏅 Premios (de momento)</button>` : ''}</div>`;
   } else {
     const legacy = matchesOf(null).length;
     h += IS_ADMIN ? `<div class="card center" style="padding:24px 16px"><div style="font-size:40px">🏁</div><div style="font-family:var(--fd);font-size:25px;margin:6px 0">No hay temporada en curso</div>
@@ -1543,7 +1576,7 @@ PAGES.temporadas = () => {
     ${s.champion ? `<div class="alert info" style="margin-bottom:8px">🥇 <span><b style="font-size:15px">${esc(s.champion)}</b><br><span class="tiny">Campeón</span></span></div>` : ''}
     <div class="small mu" style="display:flex;gap:14px;flex-wrap:wrap">${s.topScorer ? `<span>⚽ Pichichi: <b class="ok">${esc(s.topScorer)}</b></span>` : ''}${s.topMvp ? `<span>⭐ Más MVP: <b class="gold">${esc(s.topMvp)}</b></span>` : ''}</div>
     ${s.table?.length ? `<details class="dt2"><summary>Clasificación final</summary>${miniTable(s.table.map(r => ({...r, _key:r.key, photo:S.players[r.key]?.photo})))}</details>` : ''}
-    <button class="btn gold full sm" style="margin-top:10px" data-act="seasonImg" data-arg="${esc(s._key)}">🖼️ Imagen resumen</button>
+    <div class="row2" style="margin-top:10px"><button class="btn gold sm" data-act="gala" data-arg="${esc(s._key)}">🏅 Gala de premios</button><button class="btn ghost sm" data-act="seasonImg" data-arg="${esc(s._key)}">🖼️ Resumen</button></div>
     ${IS_ADMIN ? `<button class="btn danger full sm" style="margin-top:8px" data-act="seasonDel" data-arg="${esc(s._key)}">🗑️ Borrar temporada</button>` : ''}</div>`).join('');
   return h;
 };
@@ -1662,7 +1695,7 @@ ACT.seasonDel = needAdmin(k => {
   const s = seasonObj(k); if (!s || !s.endDate) return;
   const ms = matchesOf(s);
   confirmBox(`¿Borrar <b>${esc(s.name)}</b> del palmarés?${ms.length ? `<br><span class="small mu">También se borran sus ${plural(ms.length,'partido')} y dejarán de contar en el total histórico de los jugadores.</span>` : ''}<br><span class="small" style="color:var(--bad)">No se puede deshacer.</span>`, 'Borrar para siempre', async () => {
-    const upd = { ['seasons/' + k]: null }; ms.forEach(m => upd['matches/' + m._key] = null);
+    const upd = { ['seasons/' + k]: null }; ms.forEach(m => { upd['matches/' + m._key] = null; upd['gallery/' + m._key] = null; });
     if (UI.rankSeason === k) UI.rankSeason = null;
     await dbUpdate(upd); toast(`🗑️ ${esc(s.name)} borrada`);
   });
@@ -1673,7 +1706,7 @@ ACT.seasonClose = needAdmin(() => {
   const t = table(act);
   confirmBox(`Se cierra <b>${esc(act.name)}</b>${t[0] ? ` con <b>${esc(t[0].name)}</b> como campeón 🥇` : ''}.<br><span class="small mu">Quedará en el palmarés con su clasificación y todos sus partidos. La próxima temporada empieza desde cero.</span>`, '🏁 Cerrar temporada', async () => {
     await dbUpdate({ ['seasons/' + act._key]: { ...S.seasons[act._key], ...summary(act), status:'closed', endDate: today() }, 'config/activeSeason': null });
-    confetti(); toast('🏆 ¡Temporada cerrada!'); setTimeout(() => ACT.seasonImg(act._key), 900);
+    confetti(); toast('🏆 ¡Temporada cerrada!'); setTimeout(() => ACT.gala(act._key), 900);
   }, false);
 });
 
@@ -1926,7 +1959,7 @@ ACT.savePin = needAdmin(async () => {
   await update(ref(db, 'config'), { adminPinHash: h, adminPin: null }); toast('🔑 PIN cambiado');
 });
 // Copia de seguridad: un archivo .json con todo (menos el PIN) que se puede volver a cargar
-const BACKUP_NODES = ['config','players','guests','matches','activeMatch','seasons','events','news','caja'];
+const BACKUP_NODES = ['config','players','guests','matches','activeMatch','seasons','events','news','caja','gallery'];
 async function downloadBackup(suffix=''){
   const all = (await get(ref(db))).val() || {}, snap = { app:'pena3tiempo', version:1, exportedAt: new Date().toISOString() };
   BACKUP_NODES.forEach(k => { if (all[k] != null) snap[k] = all[k]; });
@@ -1977,6 +2010,536 @@ ACT.cleanup = needAdmin(() => confirmBox('Se borrarán el chat, las votaciones M
   players().forEach(p => { ['playerPin','kitHome','kitAway','goals','wins','played','mvp','captained','assists','yellowCards','redCards'].forEach(f => { if (f in p) upd[`players/${p._key}/${f}`] = null; }); });
   await dbUpdate(upd); toast('🧹 Limpieza hecha');
 }));
+
+// ════════════════════════════════════════════════════════════════
+//  v19 · EXTRAS DE PEÑA: lista de WhatsApp, logros, crónica, cara a cara,
+//  equipo del mes, salón de la fama, gala de premios, resumen del año y fotos
+// ════════════════════════════════════════════════════════════════
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const CFD = '"Bebas Neue", Impact, "Arial Narrow", sans-serif', CFB = 'Inter, system-ui, sans-serif';
+const listY = a => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1];
+const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const monthName = ym => MONTHS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
+
+// ── 1. LISTA DE WHATSAPP → CONVOCATORIA ─────────────────────────
+// Entiende listas tipo:  "🧤 1. Juanjo / 2. Antonio / … / ❌ BAJAS / Alberto…"
+function parseWaList(txt){
+  const out = { date:null, time:null, list:[], bajas:[], reservas:[] };
+  const dm = txt.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+  if (dm){ let y = +dm[3]; if (y < 100) y += 2000; const mo = +dm[2], d = +dm[1];
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.date = `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+  const tm = txt.match(/\b(\d{1,2})[.:](\d{2})\s*h/i); if (tm && +tm[1] < 24) out.time = `${tm[1].padStart(2,'0')}:${tm[2]}`;
+  let sec = 'list';
+  for (const raw of txt.split(/\r?\n/)){
+    const plain = raw.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}️‍⃣*_~]/gu, ' ').replace(/\s+/g, ' ').trim();
+    if (!plain) continue;
+    const head = norm(plain);
+    if (/^(bajas?|no (vienen|pueden|van|juegan)|ausentes|no)$/.test(head)){ sec = 'bajas'; continue; }
+    if (/^(reservas?|suplentes?|lista de espera|en espera|banquillo)$/.test(head)){ sec = 'reservas'; continue; }
+    const gk = /🧤|\(\s*p(or)?\s*\)|\bportero\b/i.test(raw);
+    const m = plain.match(/^(\d{1,2})\s*[.)\-:]?\s*(\p{L}.*)$/u);
+    if (!m && sec === 'list') continue;
+    let name = m ? m[2] : plain;
+    if (!/^\p{L}/u.test(name)) continue;
+    name = name.replace(/\([^)]*\)/g, ' ').replace(/\bportero\b/ig, ' ').replace(/[^\p{L}\p{M}\d .'\-]/gu, ' ').replace(/\s+/g, ' ').trim();
+    if (!name || name.length > 30 || /\d{1,2}[\/.:]\d{2}/.test(name)) continue;
+    out[sec].push({ name, gk });
+  }
+  return out;
+}
+// Busca al jugador por nombre, por apodo guardado o por el principio del nombre ("Alex G" → "Alex García")
+function matchName(n){
+  const q = norm(n); if (!q) return null;
+  const all = everyone(), one = l => l.length === 1 ? l[0]._key : null, qt = q.split(' ');
+  return one(all.filter(p => norm(p.name) === q))
+    ?? one(all.filter(p => String(p.alias || '').split(',').map(norm).includes(q)))
+    ?? one(all.filter(p => { const nt = norm(p.name).split(' '); return qt.length <= nt.length && qt.every((t, i) => nt[i].startsWith(t)); }))
+    ?? (qt.length === 1 ? one(all.filter(p => norm(p.name).split(' ').includes(q))) : null);
+}
+ACT.waImport = needAdmin(() => {
+  if (S.activeMatch && !S.activeMatch.scheduled){ toast('⚠️ Hay un partido en juego'); return; }
+  const b = openSheet('📋 Pegar lista de WhatsApp', `
+    <p class="mu small" style="margin-bottom:10px">En WhatsApp mantén pulsado el mensaje de la lista → <b>Copiar</b>, y pégalo aquí. Reconozco a los apuntados, los porteros 🧤, las bajas, el día y la hora.</p>
+    <textarea class="inp" id="wa-txt" rows="9" style="resize:vertical;font-size:14px;line-height:1.4" placeholder="🧤 1. Juanjo&#10;2. Antonio&#10;3. Alex G&#10;…&#10;&#10;❌ BAJAS&#10;Alberto"></textarea>
+    <div class="row2" style="margin-top:10px"><button class="btn ghost" id="wa-paste">📋 Pegar</button><button class="btn primary" id="wa-read">🔍 Leer lista</button></div>`);
+  $('#wa-paste', b).onclick = async () => { try { $('#wa-txt', b).value = await navigator.clipboard.readText(); } catch { toast('Mantén pulsado el cuadro y elige Pegar'); $('#wa-txt', b).focus(); } };
+  $('#wa-read', b).onclick = () => { const r = parseWaList($('#wa-txt', b).value);
+    if (!r.list.length){ toast('⚠️ No encuentro nombres numerados (1. Juan, 2. Pepe…)', 3500); return; }
+    closeSheet(); waReview(r); };
+});
+function waReview(r){
+  const items = r.list.map(it => ({ ...it, key: matchName(it.name) })), seen = new Set();
+  items.forEach(it => { if (it.key && seen.has(it.key)) it.key = null; else if (it.key) seen.add(it.key); });
+  const known = items.filter(i => i.key).length, opts = everyone();
+  const sel = it => `<select class="inp wa-sel"><option value="__guest" ${!it.key ? 'selected' : ''}>➕ Nuevo invitado</option><option value="__member">➕ Nuevo de la peña</option><option value="__skip">🚫 No cuenta</option>
+    <optgroup label="Ya están en la app">${opts.map(p => `<option value="${esc(p._key)}" ${it.key === p._key ? 'selected' : ''}>${esc(p.name)}${p.rol === 'invitado' ? ' (inv.)' : ''}</option>`).join('')}</optgroup></select>`;
+  const b = openSheet('✅ Revisa la lista', `
+    <div class="card goldish" style="display:flex;justify-content:space-around;text-align:center;padding:12px">
+      <div><b style="font-family:var(--fd);font-size:30px">${items.length}</b><div class="tiny mu">APUNTADOS</div></div>
+      <div><b style="font-family:var(--fd);font-size:30px" class="ok">${known}</b><div class="tiny mu">RECONOCIDOS</div></div>
+      <div><b style="font-family:var(--fd);font-size:30px" class="gold">${items.length - known}</b><div class="tiny mu">NUEVOS</div></div></div>
+    ${r.date ? `<div class="small mu" style="margin:-2px 0 10px">📅 <b class="cap" style="color:var(--tx)">${fDay(r.date)}</b>${r.time ? ' · ' + esc(r.time) + ' h' : ''}</div>` : ''}
+    ${items.length - known ? `<p class="tiny mu" style="margin-bottom:10px">Los que no reconozco entran como <b>invitados</b>. Si alguno es de la peña con otro nombre, elígelo en su lista: me lo apunto y la próxima vez lo reconozco solo.</p>` : ''}
+    <p class="tiny mu" style="margin-bottom:8px">Toca 🧤 para marcar o quitar porteros: se ponen uno en cada equipo.</p>
+    ${items.map((it, i) => `<div class="wa-row ${it.key ? '' : 'new'}" data-i="${i}"><button class="wa-gk ${it.gk ? 'on' : ''}" type="button">🧤</button>
+      <div style="flex:1;min-width:0"><div class="wa-n">${i + 1}. ${esc(it.name)} ${it.key ? '<span class="ok tiny">✓</span>' : '<span class="gold tiny">nuevo</span>'}</div>${sel(it)}</div></div>`).join('')}
+    ${r.reservas.length ? `<div class="alert info" style="margin-top:10px">⏳ <span><b>Reservas</b> (no entran): ${r.reservas.map(x => esc(x.name)).join(', ')}</span></div>` : ''}
+    ${r.bajas.length ? `<div class="alert red" style="margin-top:10px">❌ <span><b>Bajas:</b> ${r.bajas.map(x => esc(x.name)).join(', ')}<br><span class="tiny">Saldrán en la convocatoria de la web.</span></span></div>` : ''}
+    <div class="sheet-foot"><button class="btn primary full" id="wa-go">⚽ Hacer equipos</button></div>`);
+  b.addEventListener('click', e => { const g = e.target.closest('.wa-gk'); if (g) g.classList.toggle('on'); });
+  b.addEventListener('change', e => { const s = e.target.closest('.wa-sel'); if (s) s.closest('.wa-row').classList.toggle('new', s.value.startsWith('__')); });
+  $('#wa-go', b).onclick = async () => {
+    const upd = {}, keys = [], gks = new Set(), act = activeSeason(); let nNew = 0;
+    $$('.wa-row', b).forEach(row => {
+      const it = items[+row.dataset.i], v = $('select', row).value, gk = $('.wa-gk', row).classList.contains('on'); let k = v;
+      if (v === '__skip') return;
+      if (v === '__guest' || v === '__member'){ k = newKey('players'); nNew++;
+        upd['players/' + k] = { name: it.name, pos: gk ? 'Portero' : 'Centrocampista', pay:'pendiente', createdAt: Date.now(), ...(v === '__guest' ? { rol:'invitado' } : {}) };
+        if (v === '__member' && act?.roster) upd[`seasons/${act._key}/roster/${k}`] = true; }
+      else if (matchName(it.name) !== k){ // nombre distinto en WhatsApp: se guarda como apodo
+        const al = String(S.players[k]?.alias || '').split(',').map(x => x.trim()).filter(Boolean);
+        if (!al.some(a => norm(a) === norm(it.name))){ al.push(it.name); upd[`players/${k}/alias`] = al.join(', '); } }
+      if (keys.includes(k)) return; keys.push(k); if (gk) gks.add(k);
+    });
+    if (keys.length < 2){ toast('⚠️ Hacen falta al menos 2 jugadores'); return; }
+    $('#wa-go', b).disabled = true;
+    try { if (Object.keys(upd).length) await dbUpdate(upd); } catch (e){ toast('⚠️ ' + e.message, 4000); $('#wa-go', b).disabled = false; return; }
+    const B = UI.builder; B.sel = new Set(keys); B.gk = gks; if (r.date) B.date = r.date; if (r.time) B.time = r.time;
+    B.bajas = r.bajas.map(x => { const k = matchName(x.name); return k ? pName(k) : x.name; });
+    if (S.activeMatch?.scheduled) B.editing = true;
+    [B.A, B.B] = makeTeams(keys, B.method); B.capA = pickCap(B.A); B.capB = pickCap(B.B); B.built = true;
+    closeAllSheets(); UI.partidosTab = 'nuevo'; if (location.hash !== '#/partidos') location.hash = '#/partidos'; render(true);
+    toast(`✅ ${keys.length} convocados${nNew ? ` · ${nNew} nuevo${nNew > 1 ? 's' : ''}` : ''}`, 3000);
+  };
+}
+
+// ── 2. LOGROS ───────────────────────────────────────────────────
+const ACH = [
+  ['gol1','⚽','Primer gol','Marcar un gol'], ['doblete','✌️','Doblete','2 goles en un partido'], ['hat','🎩','Hat-trick','3 goles en un partido'],
+  ['poker','🃏','Póker','4 goles en un partido'], ['gol10','🔟','10 goles','10 goles en total'], ['gol25','👟','25 goles','25 goles en total'],
+  ['gol50','🥇','50 goles','50 goles en total'], ['asis10','🅰️','Asistente','10 asistencias'], ['mvp1','⭐','Primer MVP','Ser MVP de un partido'],
+  ['mvp5','🌟','Estrella','5 veces MVP'], ['pj10','🏃','Habitual','10 partidos'], ['pj50','🏅','Veterano','50 partidos'], ['pj100','💯','Centenario','100 partidos'],
+  ['racha3','🔥','En racha','3 victorias seguidas'], ['racha5','🚀','Imparable','5 victorias seguidas'], ['invicto','🛡️','Invicto','8 partidos seguidos sin perder'],
+  ['fijo','📅','El Fijo','10 jornadas seguidas sin faltar'], ['muro','🧱','El Muro','Portero: 3 porterías a cero'], ['paliza','💥','Paliza','Ganar por 5 goles o más'],
+  ['cap5','🎖️','Capitán','Capitán 5 veces'], ['limpio','😇','Caballero','20 partidos seguidos sin tarjeta'], ['campeon','🏆','Campeón','Ganar una temporada'],
+].map(([id, i, n, d]) => ({ id, i, n, d }));
+// Logros de k contando los partidos hasta la posición "end" (incluida) de la lista de todos los partidos
+function achOf(k, end){
+  const ms = allMatches(); if (end == null) end = ms.length - 1;
+  const mk = 'ach|' + k + '|' + end; if (memo.has(mk)) return memo.get(mk);
+  const car = career(k), all = blank(); ms.forEach(m => addMatch(all, m, k));
+  const t = blank(); for (const f of Object.keys(t)) if (f !== 'form') t[f] = Math.max(0, car[f] - all[f]); // lo metido a mano al empezar temporada
+  let maxG = 0, w = 0, bw = 0, u = 0, bu = 0, att = 0, ba = 0, big = 0, nc = 0, bnc = 0;
+  ms.slice(0, end + 1).forEach(m => { const sd = sideOf(m, k); if (!sd){ att = 0; return; }
+    addMatch(t, m, k); ba = Math.max(ba, ++att); maxG = Math.max(maxG, +(m.goalScorers?.[k] || 0));
+    const r = sideRes(m, sd); w = r === 'V' ? w + 1 : 0; u = r !== 'D' ? u + 1 : 0; bw = Math.max(bw, w); bu = Math.max(bu, u);
+    if (r === 'V') big = Math.max(big, Math.abs((+m.scoreA || 0) - (+m.scoreB || 0)));
+    nc = (+(m.yellowCards?.[k] || 0) + +(m.redCards?.[k] || 0)) ? 0 : nc + 1; bnc = Math.max(bnc, nc); });
+  const ok = { gol1: t.goals >= 1, doblete: maxG >= 2, hat: maxG >= 3, poker: maxG >= 4, gol10: t.goals >= 10, gol25: t.goals >= 25, gol50: t.goals >= 50,
+    asis10: t.assists >= 10, mvp1: t.mvp >= 1, mvp5: t.mvp >= 5, pj10: t.played >= 10, pj50: t.played >= 50, pj100: t.played >= 100,
+    racha3: bw >= 3, racha5: bw >= 5, invicto: bu >= 8, fijo: ba >= 10, muro: person(k).pos === 'Portero' && t.clean >= 3, paliza: big >= 5,
+    cap5: t.captained >= 5, limpio: bnc >= 20, campeon: seasonsArr().some(s => s.endDate && s.table?.[0]?.key === k) };
+  const res = new Set(ACH.filter(a => ok[a.id]).map(a => a.id)); memo.set(mk, res); return res;
+}
+function newAch(m){ // logros que se estrenan en este partido
+  const i = allMatches().findIndex(x => x._key === m._key); if (i < 0) return [];
+  const out = []; [...(m.teamA?.players || []), ...(m.teamB?.players || [])].forEach(k => { const now = achOf(k, i), before = achOf(k, i - 1);
+    ACH.forEach(a => { if (a.id !== 'campeon' && now.has(a.id) && !before.has(a.id)) out.push({ k, a }); }); });
+  return out;
+}
+
+// ── 3. CRÓNICA AUTOMÁTICA ───────────────────────────────────────
+function cronica(m){
+  const c = cfg(), A = teamInfo(m, 'A'), B = teamInfo(m, 'B'), sA = +m.scoreA || 0, sB = +m.scoreB || 0;
+  const s = m.seasonId ? seasonObj(m.seasonId) : null, sms = matchesOf(s), j = sms.findIndex(x => x._key === m._key) + 1;
+  let seed = hashStr(m._key || 'x'); const pick = a => a[(seed = (seed * 31 + 7) % 2147483647) % a.length];
+  const W = m.winner === 'A' ? A : m.winner === 'B' ? B : null, L = W === A ? B : W ? A : null;
+  const hi = Math.max(sA, sB), lo = Math.min(sA, sB), d = hi - lo, N = k => `*${pName(k)}*`;
+  const evs = Object.values(m.events || {}).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  let behind = 0; if (W && evs.length){ let a = 0, b = 0; evs.forEach(e => { e.side === 'A' ? a++ : b++; behind = Math.max(behind, W === A ? b - a : a - b); }); }
+  const goals = Object.entries(m.goalScorers || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const title = !W ? (hi === 0 ? pick(['Empate a nada', 'Partido cerrojo', 'Ceros en el marcador']) : pick(['Reparto de puntos', 'Nadie se rinde', 'Tablas en el marcador']))
+    : behind > 0 ? pick(['¡Remontada!', 'Remontada de las que se recuerdan', '¡Qué vuelta le dieron!'])
+    : d >= 5 ? pick(['¡Paliza!', 'Exhibición total', 'Baile en toda regla'])
+    : d === 1 ? pick(['Victoria por la mínima', 'Sufrido hasta el final', 'Tres puntos de infarto'])
+    : pick(['Victoria con autoridad', 'Triunfo merecido', 'Sin discusión']);
+  const out = [`📰 *${title.toUpperCase()}*`, `_${c.name}${j ? ` · Jornada ${j}` : ''} · ${fDay(m.date)}_`, ''];
+  out.push(!W ? (hi === 0 ? `El ${A.name} y el ${B.name} no pasaron del 0-0 en un partido en el que mandaron las defensas.`
+        : pick([`El ${A.name} y el ${B.name} firmaron un ${sA}-${sB} en un partido que pudo caer de cualquier lado.`, `Empate ${sA}-${sB} entre el ${A.name} y el ${B.name}, igualado de principio a fin.`]))
+    : behind > 0 ? `El ${W.name} llegó a ir perdiendo de ${behind}, pero sacó el orgullo y acabó ganando ${hi}-${lo} al ${L.name}.`
+    : d >= 5 ? pick([`El ${W.name} le pasó por encima al ${L.name}: ${hi}-${lo} y para casa.`, `Lo del ${W.name} fue un rodillo: ${hi}-${lo} a un ${L.name} que no supo por dónde le venían.`])
+    : d === 1 ? pick([`El ${W.name} se llevó el partido por la mínima (${hi}-${lo}) ante un ${L.name} que lo intentó hasta el final.`, `Partido apretado que cayó del lado del ${W.name}: ${hi}-${lo} al ${L.name}.`])
+    : pick([`El ${W.name} se impuso ${hi}-${lo} al ${L.name} sin pasar demasiados apuros.`, `Victoria clara del ${W.name}, que ganó ${hi}-${lo} al ${L.name}.`]));
+  const big = goals.filter(([, n]) => n >= 2), rest = goals.filter(([, n]) => n === 1).map(([k]) => N(k)), gl = [];
+  big.forEach(([k, n]) => gl.push(n >= 4 ? `${N(k)} se salió con ${n} goles 🤯` : n === 3 ? `${N(k)} firmó un hat-trick 🎩` : `${N(k)} hizo doblete`));
+  if (rest.length) gl.push(`${big.length ? 'también ' : ''}${rest.length > 1 ? 'marcaron' : 'marcó'} ${listY(rest)}`);
+  if (gl.length) out.push(gl.join(', ').replace(/^[a-z]/, x => x.toUpperCase()) + '.');
+  const dec = W && d === 1 ? [...evs].reverse().find(e => e.side === m.winner && e.k) : null;
+  if (dec) out.push(`El gol decisivo fue de ${N(dec.k)}${dec.min ? ` en el minuto ${dec.min}` : ''}${dec.a ? `, a pase de ${N(dec.a)}` : ''}.`);
+  const as = Object.entries(m.assists || {}).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1])[0];
+  if (as) out.push(`${N(as[0])} repartió ${as[1]} asistencias.`);
+  [[A, sB], [B, sA]].forEach(([T, ag]) => { const g = T.players.find(k => person(k).pos === 'Portero'); if (g && !ag) out.push(`Portería a cero para ${N(g)} 🧤.`); });
+  const reds = Object.keys(m.redCards || {}), yel = Object.keys(m.yellowCards || {});
+  if (reds.length) out.push(`🟥 Roja para ${listY(reds.map(N))}.`); else if (yel.length >= 2) out.push(`🟨 El árbitro sacó ${yel.length} amarillas.`);
+  if (m.mvp) out.push('', `⭐ MVP: ${N(m.mvp)}. ${pick(['Elige la primera ronda 🍻', 'Hoy se le invita 🍻', 'Que lo apunten en el bar 🍻'])}`);
+  if (sms[sms.length - 1]?._key === m._key){
+    const t = table(s), prev = prevPositions(s);
+    if (t[0]) out.push('', prev && prev[t[0]._key] !== 1 ? `🔝 ${N(t[0]._key)} es el nuevo líder con ${t[0].pts} puntos.`
+      : `🔝 ${N(t[0]._key)} sigue líder con ${t[0].pts} puntos${!t[1] ? '' : t[0].pts === t[1].pts ? `, empatado con ${pName(t[1]._key)}` : `, ${plural(t[0].pts - t[1].pts, 'punto')} por delante de ${pName(t[1]._key)}`}.`);
+    const hot = (W ? W.players : []).map(k => [k, streak(k, s)]).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1])[0];
+    if (hot) out.push(`🔥 ${N(hot[0])} lleva ${hot[1]} victorias seguidas.`);
+  }
+  if (allMatches().slice(-1)[0]?._key === m._key) [...A.players, ...B.players].forEach(k => { const o = ovr(k), tr = ovrTrend(k); if (o >= 80 && o - tr < 80) out.push(`🥇 ${N(k)} sube a cromo de oro (media ${o}).`); });
+  const na = newAch(m); if (na.length) out.push('', '🏅 *Logros nuevos*', ...na.slice(0, 8).map(x => `${x.a.i} ${pName(x.k)}: ${x.a.n}`));
+  out.push('', `👉 ${location.origin}`);
+  return out.join('\n');
+}
+const waHtml = t => esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_/g, '$1<i class="mu">$2</i>').replace(/\n/g, '<br>');
+ACT.cronicaShow = k => { if (!S.matches[k]) return; const txt = cronica({ ...S.matches[k], _key:k });
+  const b = openSheet('📰 Crónica', `<div class="card cron">${waHtml(txt)}</div>
+    <div class="row2"><button class="btn wa" id="cr-wa">📲 Al grupo</button><button class="btn ghost" id="cr-cp">📋 Copiar</button></div>`);
+  $('#cr-wa', b).onclick = () => wa(txt);
+  $('#cr-cp', b).onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('📋 Copiada'); } catch { toast('⚠️ No se pudo copiar'); } }; };
+
+// ── 4. CARA A CARA ──────────────────────────────────────────────
+ACT.h2h = k => {
+  const ps = everyone().filter(p => p._key !== k && career(p._key).played > 0);
+  const b = openSheet(`⚔️ ${esc(pName(k))} cara a cara`, `<select class="inp" id="h2-sel"><option value="">Elige contra quién…</option>${ps.map(p => `<option value="${esc(p._key)}">${esc(p.name)}</option>`).join('')}</select><div id="h2-out" style="margin-top:12px"></div>`);
+  $('#h2-sel', b).onchange = () => { const o = $('#h2-sel', b).value; $('#h2-out', b).innerHTML = o ? h2hHtml(k, o) : ''; };
+};
+function h2hHtml(a, o){
+  const ms = allMatches().filter(m => sideOf(m, a) && sideOf(m, o));
+  if (!ms.length) return `<div class="empty"><div class="i">🤷</div><p>Nunca han coincidido en un partido.</p></div>`;
+  const same = ms.filter(m => sideOf(m, a) === sideOf(m, o)), vs = ms.filter(m => sideOf(m, a) !== sideOf(m, o));
+  const rec = l => l.reduce((r, m) => { r[sideRes(m, sideOf(m, a))]++; return r; }, { V:0, E:0, D:0 });
+  const gl = (l, k) => l.reduce((s, m) => s + +(m.goalScorers?.[k] || 0), 0), rv = rec(vs), rs = rec(same);
+  const face = k => `<div style="flex:1;min-width:0">${ava({ ...person(k), _key:k }, 56)}<div style="font-weight:800;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(pName(k))}</div></div>`;
+  const verdict = !vs.length ? '' : rv.V > rv.D ? `😎 <b>${esc(pName(a))}</b> manda en este duelo` : rv.V < rv.D ? `😈 <b>${esc(pName(o))}</b> es su bestia negra` : '⚖️ Duelo igualadísimo';
+  return `<div class="card center" style="display:flex;align-items:center;gap:8px">${face(a)}
+      <div><div style="font-family:var(--fd);font-size:42px;line-height:1;white-space:nowrap"><span class="ok">${rv.V}</span><span class="mu" style="font-size:24px"> · ${rv.E} · </span><span style="color:var(--bad)">${rv.D}</span></div><div class="tiny mu">${vs.length ? plural(vs.length, 'duelo') : 'sin duelos'}</div></div>${face(o)}</div>
+    ${verdict ? `<div class="alert info">${verdict}</div>` : ''}
+    <div class="card" style="padding:4px 14px">
+      ${vs.length ? `<div class="trow" style="padding:9px 0"><span style="width:26px;font-size:18px">⚽</span><span class="nm">Goles en sus duelos<div class="tiny mu" style="font-weight:500">${esc(pName(a))} ${gl(vs, a)} · ${esc(pName(o))} ${gl(vs, o)}</div></span></div>` : ''}
+      <div class="trow" style="padding:9px 0"><span style="width:26px;font-size:18px">🤝</span><span class="nm">Juntos en el mismo equipo<div class="tiny mu" style="font-weight:500">${same.length ? `${plural(same.length, 'partido')} · ${rs.V}V ${rs.E}E ${rs.D}D · ganan el ${pct(rs.V, same.length)}%` : 'Nunca han jugado juntos'}</div></span></div></div>`;
+}
+
+// ── 5. IMÁGENES (utilidades comunes) ────────────────────────────
+async function baseCanvas(W, H){
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  try { await Promise.all([document.fonts.load('100px "Bebas Neue"'), document.fonts.load('700 40px Inter'), document.fonts.load('800 40px Inter')]); } catch {}
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.55, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1; x.textAlign = 'center';
+  return { cv, x };
+}
+const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+function glowAt(x, cx, cy, r, a = .3){ const g = x.createRadialGradient(cx, cy, 10, cx, cy, r); g.addColorStop(0, `rgba(245,194,43,${a})`); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
+async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg'); if (!img) return;
+  x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore();
+  x.lineWidth = Math.max(4, r / 14); x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.stroke(); }
+async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){
+  const p = person(k), img = await loadImg(p.photo);
+  x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.closePath();
+  if (img){ x.clip(); const s = Math.max(2 * r / img.width, 2 * r / img.height); x.drawImage(img, cx - img.width * s / 2, cy - img.height * s / 2, img.width * s, img.height * s); }
+  else { x.fillStyle = '#241216'; x.fill(); x.fillStyle = AV_COLORS[hashStr(k) % AV_COLORS.length]; x.font = `${Math.round(r * .95)}px ${CFD}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText((p.name || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(), cx, cy + r * .06); x.textBaseline = 'alphabetic'; }
+  x.restore(); x.lineWidth = Math.max(3, r / 12); x.strokeStyle = ring; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke();
+}
+const footAt = (x, W, H) => { x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.4)'; x.font = `600 24px ${CFB}`; x.fillText(location.host || '3tiemposfc.es', W / 2, H - 30); };
+async function headAt(x, W, sub){ await logoAt(x, 104, 104, 56); const c = cfg();
+  x.textAlign = 'left'; x.fillStyle = '#f5c22b'; x.font = `800 28px ${CFB}`; x.fillText(c.name.toUpperCase(), 186, 96, W - 230);
+  x.fillStyle = '#a7959a'; x.font = `600 26px ${CFB}`; x.fillText(sub, 186, 134, W - 230); x.textAlign = 'center'; }
+
+// ── 6. JUGADOR DE LA JORNADA (imagen del MVP en su cromo) ───────
+async function mvpCanvas(m){
+  const k = m.mvp, W = 1080, H = 1350, { cv, x } = await baseCanvas(W, H), p = person(k);
+  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(q => q._key === m._key) + 1;
+  glowAt(x, W / 2, 700, 640, .38);
+  await headAt(x, W, (j ? `Jornada ${j} · ` : '') + fDay(m.date));
+  x.fillStyle = '#fff'; x.font = `108px ${CFD}`; x.fillText('JUGADOR DE LA JORNADA', W / 2, 290, W - 70);
+  const cw = 600, ch = 820, X0 = (W - cw) / 2, Y0 = 340, ink = '#2b1d00';
+  const g = x.createLinearGradient(X0, Y0, X0 + cw, Y0 + ch); g.addColorStop(0, '#fff3b0'); g.addColorStop(.45, '#f5c22b'); g.addColorStop(1, '#a77d07');
+  x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 50; x.shadowOffsetY = 18; rrect(x, X0, Y0, cw, ch, 48, g); x.shadowColor = 'transparent';
+  x.lineWidth = 4; x.strokeStyle = 'rgba(255,255,255,.7)'; x.stroke();
+  x.fillStyle = ink; x.textAlign = 'center'; x.font = `128px ${CFD}`; x.fillText(String(ovr(k)), X0 + 105, Y0 + 150);
+  x.font = `44px ${CFD}`; x.fillText(POS_AB[p.pos] || 'MED', X0 + 105, Y0 + 198);
+  x.font = `60px ${CFB}`; x.fillText('⭐', X0 + 105, Y0 + 280);
+  await faceAt(x, k, X0 + cw / 2 + 60, Y0 + 260, 185, 'rgba(43,29,0,.5)');
+  x.fillStyle = ink; x.font = `96px ${CFD}`; x.fillText(String(p.name || '').toUpperCase(), W / 2, Y0 + 565, cw - 60);
+  x.fillStyle = 'rgba(43,29,0,.35)'; x.fillRect(X0 + 60, Y0 + 588, cw - 120, 3);
+  const sd = sideOf(m, k), r = sd ? sideRes(m, sd) : '', mine = sd === 'B' ? `${m.scoreB}-${m.scoreA}` : `${m.scoreA}-${m.scoreB}`, gk = p.pos === 'Portero';
+  const cells = [[gk ? String(+(sd === 'A' ? m.scoreB : m.scoreA) || 0) : String(+(m.goalScorers?.[k] || 0)), gk ? 'ENCAJADOS' : 'GOLES'],
+    [String(+(m.assists?.[k] || 0)), 'ASIST.'], [mine, r === 'V' ? 'VICTORIA' : r === 'E' ? 'EMPATE' : 'DERROTA'], [String(career(k).mvp), 'MVP TOTAL']];
+  cells.forEach(([v, l], i) => { const cx = X0 + 75 + i * (cw - 150) / 3; x.fillStyle = ink; x.font = `78px ${CFD}`; x.fillText(v, cx, Y0 + 685); x.font = `800 20px ${CFB}`; x.fillText(l, cx, Y0 + 718); });
+  x.fillStyle = 'rgba(43,29,0,.6)'; x.font = `700 24px ${CFB}`; x.fillText(cfg().name.toUpperCase(), W / 2, Y0 + 785, cw - 80);
+  footAt(x, W, H); return cv;
+}
+ACT.mvpImg = async k => { const m = S.matches[k]; if (!m?.mvp) return; toast('🖼️ Preparando la imagen…', 1500);
+  await showCanvas(await mvpCanvas({ ...m, _key:k }), '⭐ Jugador de la jornada', `mvp-${m.date || today()}.png`); };
+
+// ── 7. EQUIPO DEL MES ───────────────────────────────────────────
+function teamOfMonth(ym){
+  const ms = allMatches().filter(m => (m.date || '').startsWith(ym)); if (!ms.length) return null;
+  const sc = {};
+  ms.forEach(m => ['A', 'B'].forEach(sd => ((sd === 'A' ? m.teamA?.players : m.teamB?.players) || []).forEach(k => {
+    const r = sideRes(m, sd), o = sc[k] ||= { k, n:0, s:0, g:0, a:0, mvp:0, v:0 }, against = +(sd === 'A' ? m.scoreB : m.scoreA) || 0, g = +(m.goalScorers?.[k] || 0), a = +(m.assists?.[k] || 0);
+    o.n++; o.g += g; o.a += a; if (m.mvp === k) o.mvp++; if (r === 'V') o.v++;
+    o.s += (r === 'V' ? 3 : r === 'E' ? 1 : 0) + g * .8 + a * .5 + (m.mvp === k ? 2 : 0) + (person(k).pos === 'Portero' ? Math.max(0, 2 - against * .4) : 0); })));
+  const minN = Math.max(1, Math.ceil(ms.length / 2));
+  const list = Object.values(sc).filter(o => o.n >= minN && S.players[o.k]).map(o => ({ ...o, score: o.s / o.n * (.75 + .25 * o.n / ms.length) })).sort((a, b) => b.score - a.score);
+  const gk = list.find(o => person(o.k).pos === 'Portero') || null, order = { Defensa:0, Centrocampista:1, Delantero:2 };
+  const field = list.filter(o => o !== gk).slice(0, gk ? 6 : 7).sort((a, b) => (order[person(a.k).pos] ?? 1) - (order[person(b.k).pos] ?? 1));
+  return { ms, gk, field, best: list[0] };
+}
+function tomHtml(){
+  const months = [...new Set(allMatches().map(m => (m.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+  if (!months.length) return '';
+  if (!months.includes(UI.tom)) UI.tom = months[0];
+  const t = teamOfMonth(UI.tom); if (!t) return '';
+  const row = (o, tag) => `<div class="rk" data-act="profile" data-arg="${esc(o.k)}"><span class="p" style="font-size:12px;width:34px;color:var(--gold)">${tag}</span>${ava({ ...person(o.k), _key:o.k }, 34)}
+    <div style="flex:1;min-width:0"><b>${esc(pName(o.k))}</b>${o === t.best ? ' <span class="bdg warn" style="padding:1px 6px;font-size:9px">MEJOR DEL MES</span>' : ''}<div class="tiny mu">${plural(o.n, 'partido')} · ${o.v}V · ${o.g} goles${o.mvp ? ` · ${o.mvp}⭐` : ''}</div></div></div>`;
+  return `<div class="h2">🌟 Equipo del mes <select class="sel" style="margin-left:auto" data-change="tom">${months.map(x => `<option value="${x}" ${x === UI.tom ? 'selected' : ''}>${monthName(x)}</option>`).join('')}</select></div>
+    <p class="tiny mu" style="margin:-4px 0 8px">Los 7 mejores de ${plural(t.ms.length, 'partido')} del mes: puntos, goles, asistencias, MVP y porterías a cero.</p>
+    ${t.gk ? row(t.gk, 'POR') : ''}${t.field.map(o => row(o, POS_AB[person(o.k).pos] || 'MED')).join('')}
+    <button class="btn gold full sm" style="margin-top:4px" data-act="tomImg">🖼️ Imagen del equipo del mes</button>`;
+}
+async function tomCanvas(ym){
+  const t = teamOfMonth(ym), W = 1080, H = 1350, { cv, x } = await baseCanvas(W, H);
+  await headAt(x, W, plural(t.ms.length, 'partido') + ' jugados');
+  x.fillStyle = '#fff'; x.font = `104px ${CFD}`; x.fillText('EQUIPO DEL MES', W / 2, 282); x.fillStyle = '#f5c22b'; x.font = `56px ${CFD}`; x.fillText(monthName(ym).toUpperCase(), W / 2, 340);
+  const PX = 70, PY = 380, PW = W - 140, PH = 880;
+  const g = x.createLinearGradient(0, PY, 0, PY + PH); g.addColorStop(0, '#14321c'); g.addColorStop(1, '#0d2414'); rrect(x, PX, PY, PW, PH, 36, g);
+  x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,.035)'; for (let i = 0; i < 8; i += 2) x.fillRect(PX, PY + i * PH / 8, PW, PH / 8); x.restore();
+  x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 4; x.strokeRect(PX + 30, PY + 30, PW - 60, PH - 60);
+  x.beginPath(); x.moveTo(PX + 30, PY + PH / 2); x.lineTo(PX + PW - 30, PY + PH / 2); x.stroke(); x.beginPath(); x.arc(W / 2, PY + PH / 2, 90, 0, Math.PI * 2); x.stroke();
+  x.strokeRect(W / 2 - 170, PY + PH - 30 - 130, 340, 130); x.strokeRect(W / 2 - 170, PY + 30, 340, 130);
+  const f = t.field, rows = f.length >= 7 ? [3, 3, 1] : f.length === 6 ? [2, 3, 1] : [f.length];
+  const ys = (rows.length === 1 ? [PY + PH * .45] : [PY + PH * .67, PY + PH * .405, PY + PH * .15]).slice(0, rows.length); let idx = 0; const spots = [];
+  rows.forEach((n, ri) => { for (let i = 0; i < n && idx < f.length; i++, idx++) spots.push([f[idx], PX + PW * (i + 1) / (n + 1), ys[ri]]); });
+  if (t.gk) spots.push([t.gk, W / 2, PY + PH - 125]);
+  for (const [o, cx, cy] of spots){ await faceAt(x, o.k, cx, cy - 18, 66, o === t.best ? '#f5c22b' : 'rgba(255,255,255,.85)');
+    rrect(x, cx - 100, cy + 56, 200, 44, 22, 'rgba(0,0,0,.65)'); x.fillStyle = '#fff'; x.font = `800 25px ${CFB}`; x.textAlign = 'center'; x.fillText(pName(o.k), cx, cy + 87, 184); }
+  footAt(x, W, H); return cv;
+}
+ACT.tomImg = async () => { if (!UI.tom) return; toast('🖼️ Preparando la imagen…', 1500); await showCanvas(await tomCanvas(UI.tom), '🌟 Equipo del mes', `equipo-del-mes-${UI.tom}.png`); };
+
+// ── 8. SALÓN DE LA FAMA ─────────────────────────────────────────
+PAGES.fama = () => {
+  const ms = allMatches(); let h = `<div class="h1">Salón de la Fama</div><p class="mu small" style="margin:-6px 0 14px">Los récords de siempre, sumando todas las temporadas.</p>`;
+  if (ms.length < 2) return h + `<div class="empty"><div class="i">🏛️</div><p>Aún no hay partidos suficientes.</p></div>`;
+  const ppl = everyone().map(p => ({ ...p, c: career(p._key) })).filter(p => p.c.played > 0);
+  const top = (f, filt = () => true) => [...ppl].filter(filt).sort((a, b) => f(b) - f(a) || b.c.played - a.c.played)[0];
+  const rec = (i, t, k, v, d, mk) => k ? `<div class="wall g" data-act="${mk ? 'matchDetail' : 'profile'}" data-arg="${esc(mk || k)}" style="cursor:pointer"><div class="e">${i}</div>
+    <div style="flex:1;min-width:0"><div class="t">${t}</div><div class="n">${esc(pName(k))}${inv(k)}</div><div class="d">${d}</div></div>${ava({ ...person(k), _key:k }, 38)}<div class="s">${v}</div></div>` : '';
+  const g = top(p => p.c.goals), pj = top(p => p.c.played), v = top(p => p.c.wins), mv = top(p => p.c.mvp), as = top(p => p.c.assists);
+  const gk = top(p => p.c.clean, p => p.pos === 'Portero'), minN = Math.max(5, Math.ceil(ms.length / 4)), pv = top(p => p.c.wins / p.c.played, p => p.c.played >= minN);
+  h += `<div class="h2">👑 Leyendas</div>`
+    + (g?.c.goals ? rec('⚽', 'Máximo goleador histórico', g._key, g.c.goals, `${(g.c.goals / g.c.played).toFixed(2)} goles por partido`) : '')
+    + (as?.c.assists ? rec('🅰️', 'Más asistencias', as._key, as.c.assists, 'asistencias en total') : '')
+    + (mv?.c.mvp ? rec('⭐', 'Más veces MVP', mv._key, mv.c.mvp, 'veces MVP') : '')
+    + rec('🏃', 'Más partidos jugados', pj._key, pj.c.played, `de ${ms.length} jugados por la peña`)
+    + rec('🏆', 'Más victorias', v._key, v.c.wins, `${pct(v.c.wins, v.c.played)}% de sus partidos`)
+    + (pv ? rec('📈', 'Mejor % de victorias', pv._key, pct(pv.c.wins, pv.c.played) + '%', `mínimo ${minN} partidos`) : '')
+    + (gk?.c.clean ? rec('🧱', 'Más porterías a cero', gk._key, gk.c.clean, `${(gk.c.conceded / gk.c.played).toFixed(1)} encajados por partido`) : '');
+  const titles = {}; seasonsArr().filter(s => s.endDate && s.table?.[0]?.key).forEach(s => titles[s.table[0].key] = (titles[s.table[0].key] || 0) + 1);
+  const tt = Object.entries(titles).sort((a, b) => b[1] - a[1])[0];
+  if (tt) h += rec('🥇', 'Más ligas ganadas', tt[0], tt[1], plural(tt[1], 'temporada') + ' campeón');
+  // rachas
+  let bw = null, bu = null;
+  ppl.forEach(p => { let w = 0, u = 0; ms.forEach(m => { const sd = sideOf(m, p._key); if (!sd) return; const r = sideRes(m, sd);
+    w = r === 'V' ? w + 1 : 0; u = r !== 'D' ? u + 1 : 0;
+    if (!bw || w > bw.n) bw = { k:p._key, n:w, m }; if (!bu || u > bu.n) bu = { k:p._key, n:u, m }; }); });
+  h += `<div class="h2">🔥 Rachas</div>` + (bw?.n >= 2 ? rec('🔥', 'Más victorias seguidas', bw.k, bw.n, `la consiguió el ${fDate(bw.m.date)}`) : '')
+    + (bu?.n >= 3 ? rec('🛡️', 'Más partidos seguidos sin perder', bu.k, bu.n, `hasta el ${fDate(bu.m.date)}`) : '');
+  // partidos
+  const bg = []; ms.forEach(m => Object.entries(m.goalScorers || {}).forEach(([k, n]) => bg.push({ k, n:+n, m }))); bg.sort((a, b) => b.n - a.n);
+  const big = [...ms].sort((a, b) => Math.abs(b.scoreA - b.scoreB) - Math.abs(a.scoreA - a.scoreB))[0], most = [...ms].sort((a, b) => (b.scoreA + b.scoreB) - (a.scoreA + a.scoreB))[0];
+  let fast = null, fastHat = null;
+  ms.forEach(m => { const evs = Object.values(m.events || {}).filter(e => e.k && e.min != null).sort((a, b) => a.min - b.min);
+    if (evs[0] && (!fast || evs[0].min < fast.min)) fast = { ...evs[0], m };
+    const by = {}; evs.forEach(e => { (by[e.k] ||= []).push(e.min); });
+    Object.entries(by).forEach(([k, mins]) => { if (mins.length >= 3 && (!fastHat || mins[2] < fastHat.min)) fastHat = { k, min: mins[2], m }; }); });
+  const mrec = (i, t, v, d, m) => `<div class="wall g" data-act="matchDetail" data-arg="${esc(m._key)}" style="cursor:pointer"><div class="e">${i}</div><div style="flex:1;min-width:0"><div class="t">${t}</div><div class="n">${v}</div><div class="d">${d}</div></div></div>`;
+  h += `<div class="h2">⚽ Partidos de leyenda</div>`
+    + (bg[0]?.n > 1 ? rec('🎯', 'Más goles en un partido', bg[0].k, bg[0].n, fDay(bg[0].m.date), bg[0].m._key) : '')
+    + (fastHat ? rec('⚡', 'Hat-trick más rápido', fastHat.k, fastHat.min + "'", `tercer gol en el minuto ${fastHat.min} · ${fDate(fastHat.m.date)}`, fastHat.m._key) : '')
+    + (fast ? rec('⏱️', 'Gol más rápido', fast.k, (fast.min || 0) + "'", fDay(fast.m.date), fast.m._key) : '')
+    + (big && big.scoreA !== big.scoreB ? mrec('💥', 'Mayor goleada', `${esc(teamInfo(big, 'A').name)} ${big.scoreA} – ${big.scoreB} ${esc(teamInfo(big, 'B').name)}`, fDay(big.date), big) : '')
+    + (most ? mrec('🎆', 'Partido con más goles', `${most.scoreA + most.scoreB} goles`, `${most.scoreA} – ${most.scoreB} · ${fDay(most.date)}`, most) : '');
+  const ach = ppl.filter(p => p.rol !== 'invitado').map(p => ({ p, n: achOf(p._key).size })).sort((a, b) => b.n - a.n).slice(0, 5);
+  if (ach[0]?.n) h += `<div class="h2">🏅 Coleccionistas de logros</div>` + ach.map(({ p, n }, i) => `<div class="rk" data-act="profile" data-arg="${esc(p._key)}"><span class="p" style="${i < 3 ? 'color:var(--gold)' : ''}">${i + 1}</span>${ava(p, 34)}<div style="flex:1"><b>${esc(p.name)}</b></div><div class="v">${n}<span class="tiny mu">/${ACH.length}</span></div></div>`).join('');
+  return h;
+};
+
+// ── 9. GALA DE PREMIOS DE TEMPORADA ─────────────────────────────
+function seasonAwards(s){
+  const t = table(s).filter(p => p.played > 0), ms = matchesOf(s), N = ms.length; if (!t.length) return [];
+  const minH = Math.max(2, Math.ceil(N / 3)), reg = t.filter(p => p.played >= minH), ppg = p => p.pts / p.played;
+  const best = (l, f) => [...l].sort((a, b) => f(b) - f(a) || b.played - a.played)[0];
+  const gkAll = t.filter(p => p.pos === 'Portero'), gkMax = Math.max(0, ...gkAll.map(p => p.played)), gks = gkAll.filter(p => p.played >= Math.min(minH, gkMax));
+  const aw = [], add = (i, n, k, d, fun = false) => { if (k) aw.push({ i, n, k, d, fun }); };
+  add('🏆', 'Campeón', t[0]._key, `${t[0].pts} puntos en ${plural(t[0].played, 'partido')}`);
+  const g = best(t, p => p.goals); if (g.goals) add('👟', 'Bota de Oro', g._key, `${g.goals} goles`);
+  const mv = best(t, p => p.mvp); if (mv.mvp) add('⭐', 'Balón de Oro', mv._key, `${plural(mv.mvp, 'vez', 'veces')} MVP`);
+  if (gks.length){ const z = [...gks].sort((a, b) => a.conceded / a.played - b.conceded / b.played)[0]; add('🧤', 'Trofeo Zamora', z._key, `${(z.conceded / z.played).toFixed(1)} goles encajados por partido`); }
+  const as = best(t, p => p.assists); if (as.assists) add('🅰️', 'Rey de las asistencias', as._key, `${as.assists} asistencias`);
+  const pl = best(t, p => p.played); add('💪', 'Pulmón de acero', pl._key, `${pl.played} de ${N} partidos`);
+  if (reg.length){ const r = best(reg, ppg); add('📈', 'El más regular', r._key, `${ppg(r).toFixed(2)} puntos por partido`); }
+  const all = allMatches(), firstIn = k => all.find(m => sideOf(m, k));
+  const hasPast = all.some(m => m.seasonId !== s?._key && (m.date || '') < (ms[0]?.date || ''));
+  const news = hasPast ? reg.filter(p => p.rol !== 'invitado' && firstIn(p._key)?.seasonId === s?._key) : [];
+  if (news.length){ const r = best(news, ppg); add('🚀', 'Revelación', r._key, `en su primera temporada: ${r.pts} puntos`); }
+  const pr = pairsOf(ms).filter(p => p.n >= Math.max(2, Math.ceil(N / 4))).sort((a, b) => pct(b.v, b.n) - pct(a.v, a.n) || b.n - a.n)[0];
+  if (pr?.v) aw.push({ i:'🤝', n:'Dupla del año', k:pr.a, k2:pr.b, d:`${pr.v} victorias en ${pr.n} partidos juntos` });
+  // los de risa
+  const ros = players().filter(p => s?.roster ? s.roster[p._key] : stats(p._key, s).played > 0).map(p => ({ ...p, ...stats(p._key, s) })).sort((a, b) => a.played - b.played);
+  if (ros[0] && N >= 4 && ros[0].played < N / 2) add('👻', 'El Fantasma', ros[0]._key, `solo vino a ${ros[0].played} de ${N} partidos`, true);
+  if (gks.length > 1){ const z = [...gks].sort((a, b) => b.conceded / b.played - a.conceded / a.played)[0]; add('🧈', 'Manos de mantequilla', z._key, `${(z.conceded / z.played).toFixed(1)} goles encajados por partido`, true); }
+  const cr = best(t, p => p.yellow + p.red * 2); if (cr.yellow + cr.red) add('🪓', 'El Carnicero', cr._key, `${plural(cr.yellow, 'amarilla')}${cr.red ? ` y ${plural(cr.red, 'roja')}` : ''}`, true);
+  if (reg.length > 2){ const w = [...reg].sort((a, b) => ppg(a) - ppg(b))[0]; add('🐈‍⬛', 'El Gafe', w._key, `${ppg(w).toFixed(2)} puntos por partido`, true); }
+  return aw;
+}
+const awName = a => a.k2 ? `${pName(a.k)} y ${pName(a.k2)}` : pName(a.k);
+ACT.gala = sk => {
+  const s = sk === '-' ? null : seasonObj(sk), aw = seasonAwards(s);
+  if (!aw.length){ toast('Aún no hay partidos para dar premios'); return; }
+  const live = s && !s.endDate, item = (a, i) => `<div class="wall ${a.fun ? 'v' : 'g'}" data-act="awardImg" data-arg="${esc(sk)}|${i}" style="cursor:pointer"><div class="e">${a.i}</div>
+    <div style="flex:1;min-width:0"><div class="t">${esc(a.n)}</div><div class="n">${esc(awName(a))}</div><div class="d">${esc(a.d)}</div></div>
+    ${ava({ ...person(a.k), _key:a.k }, 38)}${a.k2 ? `<div style="margin-left:-22px">${ava({ ...person(a.k2), _key:a.k2 }, 38)}</div>` : ''}</div>`;
+  const b = openSheet(`🏅 Premios · ${esc(s?.name || 'Sin temporada')}`, `
+    ${live ? `<div class="alert info">⏳ <span>La temporada sigue en juego: así quedarían los premios si acabara hoy.</span></div>` : ''}
+    <button class="btn primary full" id="gl-go">🎬 Empezar la gala (de uno en uno)</button>
+    <div id="gl-box"><div class="h2">🏆 Los premios</div>${aw.filter(a => !a.fun).map(a => item(a, aw.indexOf(a))).join('')}
+    ${aw.some(a => a.fun) ? `<div class="h2">😂 Los otros premios</div>${aw.filter(a => a.fun).map(a => item(a, aw.indexOf(a))).join('')}` : ''}
+    <p class="tiny mu center" style="margin:6px 0 10px">Toca un premio para sacar su imagen.</p>
+    <button class="btn gold full" data-act="awardsImg" data-arg="${esc(sk)}">🖼️ Imagen con todos los premios</button></div>`);
+  $('#gl-go', b).onclick = () => { let i = 0, shown = false; const box = $('#gl-box', b); $('#gl-go', b).remove();
+    const step = () => { const a = aw[i];
+      if (!a){ box.innerHTML = `<div class="center" style="padding:30px 0"><div style="font-size:60px">🍻</div><div style="font-family:var(--fd);font-size:30px;margin:8px 0">¡Y al tercer tiempo!</div><p class="mu small">Enhorabuena a todos los premiados.</p></div>
+        <button class="btn gold full" data-act="awardsImg" data-arg="${esc(sk)}">🖼️ Imagen con todos los premios</button>`; confetti(); return; }
+      box.innerHTML = `<div class="gala ${shown ? 'on' : ''}"><div class="gala-i">${a.i}</div><div class="gala-n">${esc(a.n)}</div>
+        ${shown ? `<div class="gala-w">${ava({ ...person(a.k), _key:a.k }, 96)}${a.k2 ? ava({ ...person(a.k2), _key:a.k2 }, 96) : ''}</div><div class="gala-p">${esc(awName(a))}</div><div class="mu small">${esc(a.d)}</div>`
+          : `<div class="gala-q">Y el premio es para…</div><div class="gala-dots"><i></i><i></i><i></i></div>`}
+        <div class="tiny mu" style="margin-top:14px">${i + 1} de ${aw.length}</div></div>
+        <button class="btn ${shown ? 'ghost' : 'gold'} full" id="gl-next">${shown ? (i + 1 < aw.length ? 'Siguiente premio →' : 'Terminar 🎉') : '🥁 ¡Desvelar!'}</button>
+        ${shown ? `<button class="btn ghost full sm" style="margin-top:8px" data-act="awardImg" data-arg="${esc(sk)}|${i}">🖼️ Imagen de este premio</button>` : ''}`;
+      $('#gl-next', b).onclick = () => { if (!shown){ shown = true; if (!a.fun) confetti(); } else { shown = false; i++; } step(); }; };
+    step(); };
+};
+async function awardCanvas(s, a){
+  const W = 1080, H = 1350, { cv, x } = await baseCanvas(W, H);
+  await headAt(x, W, s?.name || 'Temporada'); glowAt(x, W / 2, 640, 560, a.fun ? .18 : .38);
+  x.fillStyle = '#fff'; x.font = `150px ${CFB}`; x.fillText(a.i, W / 2, 360);
+  x.fillStyle = a.fun ? '#ff8a8f' : '#f5c22b'; x.font = `112px ${CFD}`; x.fillText(a.n.toUpperCase(), W / 2, 500, W - 80);
+  if (a.k2){ await faceAt(x, a.k, W / 2 - 170, 740, 175); await faceAt(x, a.k2, W / 2 + 170, 740, 175); } else await faceAt(x, a.k, W / 2, 740, 200);
+  x.fillStyle = '#fff'; x.font = `${a.k2 ? 92 : 120}px ${CFD}`; x.fillText(awName(a).toUpperCase(), W / 2, 1070, W - 80);
+  x.fillStyle = '#d9c9cc'; x.font = `700 38px ${CFB}`; x.fillText(a.d, W / 2, 1135, W - 100);
+  footAt(x, W, H); return cv;
+}
+async function awardsCanvas(s, aw){
+  const W = 1080, rows = Math.ceil(aw.length / 2), H = Math.max(1350, 360 + rows * 200 + 90), { cv, x } = await baseCanvas(W, H);
+  await headAt(x, W, plural(matchesOf(s).length, 'jornada')); x.fillStyle = '#fff'; x.font = `100px ${CFD}`; x.fillText('PREMIOS ' + String(s?.name || '').toUpperCase(), W / 2, 285, W - 70);
+  for (let i = 0; i < aw.length; i++){ const a = aw[i], cx = 60 + (i % 2) * 490, cy = 340 + Math.floor(i / 2) * 200;
+    rrect(x, cx, cy, 470, 180, 26, a.fun ? 'rgba(226,39,47,.12)' : 'rgba(245,194,43,.1)', a.fun ? 'rgba(226,39,47,.4)' : 'rgba(245,194,43,.4)');
+    await faceAt(x, a.k, cx + 80, cy + 90, 56, a.fun ? '#ff8a8f' : '#f5c22b');
+    x.fillStyle = '#1a0b0e'; x.beginPath(); x.arc(cx + 122, cy + 132, 24, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff'; x.font = `28px ${CFB}`; x.textAlign = 'center'; x.fillText(a.i, cx + 122, cy + 142);
+    x.textAlign = 'left'; x.fillStyle = a.fun ? '#ff8a8f' : '#f5c22b'; x.font = `800 22px ${CFB}`; x.fillText(a.n.toUpperCase(), cx + 160, cy + 56, 295);
+    x.fillStyle = '#fff'; x.font = `48px ${CFD}`; x.fillText(awName(a).toUpperCase(), cx + 160, cy + 112, 295);
+    x.fillStyle = '#a7959a'; x.font = `600 20px ${CFB}`; x.fillText(a.d, cx + 160, cy + 145, 295); x.textAlign = 'center'; }
+  footAt(x, W, H); return cv;
+}
+ACT.awardImg = async arg => { const [sk, i] = arg.split('|'), s = sk === '-' ? null : seasonObj(sk), a = seasonAwards(s)[+i]; if (!a) return;
+  toast('🖼️ Preparando la imagen…', 1500); await showCanvas(await awardCanvas(s, a), `${a.i} ${esc(a.n)}`, `premio-${norm(a.n).replace(/ /g, '-')}.png`); };
+ACT.awardsImg = async sk => { const s = sk === '-' ? null : seasonObj(sk), aw = seasonAwards(s); if (!aw.length) return;
+  toast('🖼️ Preparando la imagen…', 1500); await showCanvas(await awardsCanvas(s, aw), '🏅 Todos los premios', `premios-${norm(s?.name || 'temporada').replace(/ /g, '-')}.png`); };
+
+// ── 10. RESUMEN DEL AÑO ("tu año en la peña") ───────────────────
+const yearsList = () => [...new Set(allMatches().map(m => (m.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+function wrapYearOf(k){ const ys = [...new Set(allMatches().filter(m => sideOf(m, k)).map(m => (m.date || '').slice(0, 4)).filter(Boolean))].sort(); return ys.includes(String(new Date().getFullYear())) ? String(new Date().getFullYear()) : ys.pop() || String(new Date().getFullYear()); }
+function wrapData(k, y){
+  const ms = allMatches().filter(m => (m.date || '').startsWith(y)), mine = ms.filter(m => sideOf(m, k)), st = blank(); mine.forEach(m => addMatch(st, m, k));
+  const mate = pairsOf(mine).filter(x => (x.a === k || x.b === k) && x.n >= 2).sort((a, b) => b.v - a.v || pct(b.v, b.n) - pct(a.v, a.n))[0];
+  const riv = rivalsOf(mine).filter(r => r.x === k), nem = riv.filter(r => r.d >= 2 && r.d > r.v).sort((a, b) => b.d - a.d)[0], vic = riv.filter(r => r.v >= 2 && r.v > r.d).sort((a, b) => b.v - a.v)[0];
+  const byM = {}; mine.forEach(m => { const mm = m.date.slice(0, 7); byM[mm] = (byM[mm] || 0) + +(m.goalScorers?.[k] || 0); });
+  const bm = Object.entries(byM).sort((a, b) => b[1] - a[1])[0];
+  const bg = [...mine].sort((a, b) => (+(b.goalScorers?.[k] || 0)) - (+(a.goalScorers?.[k] || 0)))[0];
+  let w = 0, bw = 0; mine.forEach(m => { w = sideRes(m, sideOf(m, k)) === 'V' ? w + 1 : 0; bw = Math.max(bw, w); });
+  const gr = everyone().map(p => { let g = 0; ms.forEach(m => g += +(m.goalScorers?.[p._key] || 0)); return { k:p._key, g }; }).filter(x => x.g > 0).sort((a, b) => b.g - a.g);
+  const rank = st.goals ? gr.findIndex(x => x.k === k) + 1 : 0;
+  return { y, ms, mine, st, mate, mateK: mate ? (mate.a === k ? mate.b : mate.a) : null, nem, vic, bm, bg, bgN: +(bg?.goalScorers?.[k] || 0), bw, rank, att: pct(mine.length, ms.length) };
+}
+function wrapLines(k, d){
+  const l = [];
+  if (d.mateK) l.push(['🤝', 'Tu socio', pName(d.mateK), `${d.mate.v} victorias juntos`]);
+  if (d.nem) l.push(['😈', 'Tu bestia negra', pName(d.nem.y), `te ganó ${d.nem.d} de ${d.nem.n}`]); else if (d.vic) l.push(['😎', 'Tu víctima', pName(d.vic.y), `le ganaste ${d.vic.v} de ${d.vic.n}`]);
+  if (d.bm?.[1]) l.push(['📅', 'Tu mejor mes', MONTHS[+d.bm[0].slice(5) - 1], plural(d.bm[1], 'gol', 'goles')]);
+  if (d.bgN >= 2) l.push(['🎯', 'Tu partidazo', `${d.bgN} goles`, fDate(d.bg.date, { day:'numeric', month:'long' })]);
+  if (d.bw >= 2) l.push(['🔥', 'Tu mejor racha', `${d.bw} victorias`, 'seguidas']);
+  if (d.rank) l.push(['⚽', 'Goleadores de la peña', `#${d.rank}`, 'en el ranking del año']);
+  return l;
+}
+PAGES.resumen = () => {
+  const ys = yearsList(); let h = `<div class="h1">Resumen del año ${ys.length ? `<select class="sel" style="margin-left:auto" data-change="wyear">${ys.map(y => `<option ${y === (UI.wyear || ys[0]) ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}</div>`;
+  if (!ys.length) return h + `<div class="empty"><div class="i">🎁</div><p>Aún no hay partidos.</p></div>`;
+  const y = ys.includes(UI.wyear) ? UI.wyear : ys[0], ms = allMatches().filter(m => m.date.startsWith(y));
+  const goals = ms.reduce((t, m) => t + (+m.scoreA || 0) + (+m.scoreB || 0), 0);
+  const ppl = everyone().map(p => ({ p, d: wrapData(p._key, y) })).filter(x => x.d.mine.length).sort((a, b) => b.d.mine.length - a.d.mine.length || b.d.st.goals - a.d.st.goals);
+  const tg = [...ppl].sort((a, b) => b.d.st.goals - a.d.st.goals)[0];
+  h += `<div class="card goldish center"><div class="tiny mu" style="font-weight:800;letter-spacing:1px">LA PEÑA EN ${y}</div>
+    <div class="grid3" style="margin-top:10px"><div class="stat"><div class="v gold">${cnt(ms.length)}</div><div class="l">Partidos</div></div><div class="stat"><div class="v">${cnt(goals)}</div><div class="l">Goles</div></div><div class="stat"><div class="v">${cnt(ppl.length)}</div><div class="l">Jugadores</div></div></div>
+    ${tg?.d.st.goals ? `<div class="small mu" style="margin-top:10px">👟 Máximo goleador: <b style="color:var(--tx)">${esc(tg.p.name)}</b> (${tg.d.st.goals})</div>` : ''}</div>
+    <div class="h2">🎁 El año de cada uno</div><p class="tiny mu" style="margin:-4px 0 8px">Toca tu nombre para ver tu resumen y sacar la imagen para los estados.</p>`
+    + ppl.map(({ p, d }) => `<div class="rk" data-act="wrapped" data-arg="${esc(p._key)}|${y}">${ava(p, 36)}<div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${inv(p._key)}<div class="tiny mu">${plural(d.mine.length, 'partido')} · ${d.st.goals} goles · ${d.st.wins} victorias</div></div><span class="gold">🎁</span></div>`).join('');
+  return h;
+};
+ACT.wrapped = arg => {
+  const [k, y] = arg.split('|'), d = wrapData(k, y), p = person(k); if (!d.mine.length){ toast(`No jugó en ${y}`); return; }
+  const b = openSheet('', `<div class="wrap-hd"><div style="font-weight:800;letter-spacing:.5px;color:var(--gold);font-size:13px">Tu ${y} en la peña</div>${ava({ ...p, _key:k }, 84)}<div style="font-family:var(--fd);font-size:34px;margin-top:6px">${esc(p.name)}</div>
+      <div class="mu small">Viniste al <b style="color:var(--tx)">${d.att}%</b> de los partidos</div></div>
+    <div class="grid3"><div class="stat"><div class="v gold">${cnt(d.mine.length)}</div><div class="l">Partidos</div></div><div class="stat"><div class="v ok">${cnt(d.st.wins)}</div><div class="l">Victorias</div></div><div class="stat"><div class="v">${cnt(d.st.goals)}</div><div class="l">Goles</div></div>
+      <div class="stat"><div class="v">${cnt(d.st.assists)}</div><div class="l">Asist.</div></div><div class="stat"><div class="v gold">${cnt(d.st.mvp)}</div><div class="l">MVP</div></div><div class="stat"><div class="v">${pct(d.st.wins, d.mine.length)}%</div><div class="l">Ganados</div></div></div>
+    <div class="card" style="padding:4px 14px;margin-top:12px">${wrapLines(k, d).map(([i, t, v, s]) => `<div class="trow" style="padding:9px 0"><span style="font-size:20px;width:28px;text-align:center">${i}</span><span class="nm">${t}: <b>${esc(v)}</b><div class="tiny mu" style="font-weight:500">${esc(s)}</div></span></div>`).join('') || '<div class="mu small" style="padding:10px 0">Juega más partidos para descubrir tus datos curiosos.</div>'}</div>
+    <button class="btn gold full" style="margin-top:12px" data-act="wrapImg" data-arg="${esc(k)}|${y}">🖼️ Imagen para estados</button>`);
+  b.parentElement.querySelector('.sheet-t')?.remove(); countUp(b);
+};
+async function wrapCanvas(k, y){
+  const d = wrapData(k, y), p = person(k), W = 1080, H = 1920, { cv, x } = await baseCanvas(W, H);
+  glowAt(x, W / 2, 470, 560, .35); await logoAt(x, W / 2, 130, 62);
+  x.fillStyle = '#f5c22b'; x.font = `800 34px ${CFB}`; x.fillText(`TU ${y} EN LA ${cfg().name.toUpperCase()}`, W / 2, 255, W - 80);
+  await faceAt(x, k, W / 2, 470, 175);
+  x.fillStyle = '#fff'; x.font = `130px ${CFD}`; x.fillText(String(p.name || '').toUpperCase(), W / 2, 770, W - 80);
+  x.fillStyle = '#d9c9cc'; x.font = `600 34px ${CFB}`; x.fillText(`Viniste al ${d.att}% de los partidos`, W / 2, 828);
+  const cells = [[d.mine.length, 'PARTIDOS'], [d.st.wins, 'VICTORIAS'], [d.st.goals, 'GOLES'], [d.st.assists, 'ASIST.'], [d.st.mvp, 'MVP'], [pct(d.st.wins, d.mine.length) + '%', 'GANADOS']];
+  cells.forEach(([v, l], i) => { const cx = 100 + (i % 3) * 340, cy = 880 + Math.floor(i / 3) * 190; rrect(x, cx, cy, 300, 165, 28, 'rgba(0,0,0,.4)', 'rgba(245,194,43,.35)');
+    x.fillStyle = i === 0 || i === 4 ? '#f5c22b' : '#fff'; x.font = `96px ${CFD}`; x.fillText(String(v), cx + 150, cy + 100); x.fillStyle = '#a7959a'; x.font = `800 24px ${CFB}`; x.fillText(l, cx + 150, cy + 140); });
+  let yy = 1310; for (const [i, t, v, s] of wrapLines(k, d).slice(0, 5)){ x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = `52px ${CFB}`; x.fillText(i, 110, yy + 10);
+    x.fillStyle = '#a7959a'; x.font = `800 24px ${CFB}`; x.fillText(t.toUpperCase(), 200, yy - 22); x.fillStyle = '#fff'; x.font = `700 40px ${CFB}`; x.fillText(`${v}  ·  ${s}`, 200, yy + 24, W - 300); yy += 108; }
+  x.textAlign = 'center'; footAt(x, W, H); return cv;
+}
+ACT.wrapImg = async arg => { const [k, y] = arg.split('|'); toast('🖼️ Preparando la imagen…', 1500); await showCanvas(await wrapCanvas(k, y), `🎁 ${esc(pName(k))} · ${y}`, `${norm(pName(k)).replace(/ /g, '-')}-${y}.png`); };
+
+// ── 11. FOTOS DE CADA JORNADA ───────────────────────────────────
+// Se guardan aparte (gallery/<partido>) y solo se descargan al abrir el partido.
+async function galleryLoad(k){
+  const box = $('#gal-box'); if (!box) return;
+  const n = +S.matches[k]?.photos || 0; if (!n && !IS_ADMIN) return;
+  box.innerHTML = `<div class="h2">📸 Fotos</div>${n ? '<div class="gal"><div class="skel" style="height:90px;margin:0"></div></div>' : ''}`;
+  let ph = {}; try { ph = n ? (await get(ref(db, 'gallery/' + k))).val() || {} : {}; } catch {}
+  if (!document.body.contains(box)) return;
+  const list = Object.entries(ph).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+  box.innerHTML = `<div class="h2">📸 Fotos <span class="mu small" style="font-family:var(--fb);letter-spacing:0">${list.length || ''}</span></div>
+    ${list.length ? `<div class="gal">${list.map(([pk, v]) => `<div class="gal-it"><img src="${esc(v.src)}" alt="" loading="lazy" data-full="${esc(pk)}">${IS_ADMIN ? `<button data-del="${esc(pk)}">✕</button>` : ''}</div>`).join('')}</div>` : '<p class="tiny mu">Aún no hay fotos de esta jornada.</p>'}
+    ${IS_ADMIN && list.length < 8 ? `<button class="btn ghost full sm" id="gal-add" style="margin-top:8px">➕ Añadir fotos</button>` : ''}`;
+  box.onclick = e => {
+    const im = e.target.closest('[data-full]'); if (im){ const ov = document.createElement('div'); ov.className = 'gal-full'; ov.innerHTML = `<img src="${esc(ph[im.dataset.full].src)}" alt="">`; ov.onclick = () => ov.remove(); document.body.appendChild(ov); return; }
+    const del = e.target.closest('[data-del]'); if (del) confirmBox('¿Borrar esta foto?', 'Borrar', async () => { await dbUpdate({ [`gallery/${k}/${del.dataset.del}`]: null, [`matches/${k}/photos`]: Math.max(0, list.length - 1) || null }); toast('🗑️ Foto borrada'); galleryLoad(k); });
+    if (e.target.id === 'gal-add'){ const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+      inp.onchange = async () => { const fs = [...inp.files].slice(0, 8 - list.length); if (!fs.length) return; toast(`⏳ Subiendo ${plural(fs.length, 'foto')}…`, 4000);
+        const upd = {}; for (const f of fs){ try { upd[`gallery/${k}/${newKey('gallery/' + k)}`] = { src: await resizeImg(f, 1280), ts: Date.now() }; } catch {} }
+        upd[`matches/${k}/photos`] = list.length + Object.keys(upd).length;
+        try { await dbUpdate(upd); toast('✅ Fotos subidas'); } catch (er){ toast('⚠️ ' + er.message, 4000); } galleryLoad(k); };
+      inp.click(); }
+  };
+}
 
 // ════════════════════════════════════════════════════════════════
 //  ARRANQUE

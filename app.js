@@ -222,6 +222,7 @@ function summary(s){
   const best = f => { const r = [...t].sort((a,b) => b[f]-a[f])[0]; return r && r[f] > 0 ? r.name : null; };
   return { totalMatches: matchesOf(s).length, champion: t[0]?.name || null, topScorer: best('goals'), topMvp: best('mvp'), table: t };
 }
+const backupOld = () => !S.config.lastBackup || (Date.now() - dt(S.config.lastBackup).getTime()) / 864e5 > 30;
 const BADGES = [
   { i:'⚽', n:'Primer gol',  t:c => c.goals >= 1 },
   { i:'🎩', n:'10 goles',    t:c => c.goals >= 10 },
@@ -373,6 +374,7 @@ PAGES.inicio = () => {
       <span class="nm">${esc(p.name)}</span>${fdots(p.form)}<b style="font-family:var(--fd);font-size:22px;color:var(--gold);margin-left:8px">${p.pts}</b></div>`).join('')}</div>`;
   else if (IS_ADMIN && !act) h += `<div class="alert info tap" data-act="go" data-arg="temporadas">🏁 <span>No hay temporada en curso. <b>Créala aquí</b> para llevar la clasificación.</span></div>`;
 
+  if (IS_ADMIN && backupOld() && (players().length || allMatches().length)) h += `<div class="alert red tap" data-act="go" data-arg="ajustes">💾 <span>${S.config.lastBackup ? `Tu última copia de seguridad es del ${fDate(S.config.lastBackup)}.` : 'Aún no has hecho ninguna copia de seguridad.'} <b>Haz una ahora →</b></span></div>`;
   const ev = arr(S.events).filter(e => e.date >= today()).sort((a,b) => a.date.localeCompare(b.date))[0];
   if (ev) h += `<div class="h2">Próximo evento</div>${eventCard(ev)}`;
 
@@ -984,7 +986,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>📢</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v10<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v11<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Temporadas
 PAGES.temporadas = () => {
@@ -1325,8 +1327,11 @@ PAGES.ajustes = () => {
       <p class="tiny mu" style="margin:8px 0 10px">Mínimo 4 cifras. Cambiarlo cierra la sesión en los demás móviles.</p>
       <button class="btn ghost full" data-act="savePin">🔑 Cambiar PIN</button></div>
     <div class="card"><div class="h2" style="margin-top:0">Datos</div>
-      <button class="btn ghost full" data-act="backup">⬇️ Descargar copia de seguridad</button>
-      <p class="tiny mu" style="margin:8px 0 12px">Guarda un archivo con jugadores, partidos, temporadas y caja. Hazlo de vez en cuando.</p>
+      <div class="alert ${backupOld() ? 'red' : 'ok'}" style="margin-bottom:10px">💾 <span>${S.config.lastBackup ? `Última copia: <b>${fDate(S.config.lastBackup)}</b>` : 'Todavía no has hecho ninguna copia'}</span></div>
+      <button class="btn primary full" data-act="backup">⬇️ Descargar copia de seguridad</button>
+      <p class="tiny mu" style="margin:8px 0 12px">Un archivo con jugadores, invitados, partidos, temporadas, caja, eventos y noticias. Guárdalo en Drive o mándatelo por correo.</p>
+      <button class="btn ghost full" data-act="restore">⬆️ Recuperar una copia</button>
+      <p class="tiny mu" style="margin:8px 0 16px">Carga un archivo de copia y deja la web como estaba ese día.</p>
       <button class="btn ghost full" data-act="cleanup">🧹 Borrar datos que ya no se usan</button>
       <p class="tiny mu" style="margin-top:8px">Quita el chat, las votaciones, las convocatorias y los PIN de jugadores de la versión anterior.</p></div>
     <button class="btn danger full" data-act="adminBtn">Cerrar sesión de administrador</button>`;
@@ -1345,11 +1350,52 @@ ACT.savePin = needAdmin(async () => {
   const h = await sha(a); setAdmin(true, h); // primero la sesión local, para no cerrarla al cambiar el PIN
   await update(ref(db, 'config'), { adminPinHash: h, adminPin: null }); toast('🔑 PIN cambiado');
 });
+// Copia de seguridad: un archivo .json con todo (menos el PIN) que se puede volver a cargar
+const BACKUP_NODES = ['config','players','guests','matches','activeMatch','seasons','events','news','caja'];
+async function downloadBackup(suffix=''){
+  const all = (await get(ref(db))).val() || {}, snap = { app:'pena3tiempo', version:1, exportedAt: new Date().toISOString() };
+  BACKUP_NODES.forEach(k => { if (all[k] != null) snap[k] = all[k]; });
+  if (snap.config){ snap.config = { ...snap.config }; delete snap.config.adminPinHash; delete snap.config.adminPin; }
+  const blob = new Blob([JSON.stringify(snap, null, 2)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `pena3tiempo-copia-${today()}${suffix}.json`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
 ACT.backup = needAdmin(async () => {
-  const snap = (await get(ref(db))).val() || {}; delete snap.config?.adminPinHash;
-  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...snap }, null, 2)], { type:'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `pena3tiempo-copia-${today()}.json`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('⬇️ Copia descargada');
+  await downloadBackup(); await update(ref(db, 'config'), { lastBackup: today() });
+  toast('⬇️ Copia descargada. Guárdala en un sitio seguro (Drive, correo…)', 4000);
+});
+ACT.restore = needAdmin(() => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    let d; try { d = JSON.parse(await f.text()); } catch { toast('⚠️ Ese archivo no es una copia válida'); return; }
+    if (!d || typeof d !== 'object' || (!d.players && !d.matches)){ toast('⚠️ Ese archivo no es una copia de la peña'); return; }
+    const n = o => o ? Object.keys(o).length : 0;
+    const when = d.exportedAt ? new Date(d.exportedAt).toLocaleString('es-ES', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }) : 'fecha desconocida';
+    const ppl = Object.values(d.players || {}), mem = ppl.filter(p => p.rol !== 'invitado').length;
+    const b = openSheet('⬆️ Recuperar copia', `
+      <div class="card goldish"><div class="tiny mu" style="font-weight:800;letter-spacing:.5px">COPIA DEL</div><div style="font-weight:800;font-size:16px;margin:2px 0 10px">${esc(when)}</div>
+        <div class="grid3">
+          <div class="stat"><div class="v">${mem}</div><div class="l">Jugadores</div></div>
+          <div class="stat"><div class="v">${n(d.matches)}</div><div class="l">Partidos</div></div>
+          <div class="stat"><div class="v">${n(d.seasons)}</div><div class="l">Temporadas</div></div></div>
+        <div class="tiny mu" style="margin-top:8px">${ppl.length - mem ? plural(ppl.length - mem,'invitado') + ' · ' : ''}${plural(n(d.caja),'movimiento')} de caja · ${plural(n(d.events),'evento')} · ${plural(n(d.news),'noticia')}</div></div>
+      <div class="alert red">⚠️ <span>Todo lo que hay ahora en la web se sustituirá por esta copia. Antes de cambiar nada, se descargará automáticamente una copia de lo actual por si acaso.</span></div>
+      <p class="tiny mu" style="margin-bottom:12px">El PIN de administrador no cambia.</p>
+      <button class="btn primary full" id="rs-go">⬆️ Recuperar esta copia</button>`);
+    $('#rs-go', b).onclick = () => confirmBox('¿Seguro que quieres <b>sustituir todos los datos</b> por los de la copia?', 'Sí, recuperar', async () => {
+      try {
+        await downloadBackup('-antes-de-recuperar');
+        const cur = S.config || {}, upd = {};
+        BACKUP_NODES.forEach(k => { upd[k] = k === 'config' ? null : (d[k] ?? null); });
+        upd.config = { ...(d.config || {}), adminPinHash: cur.adminPinHash || null, adminPin: null, lastBackup: cur.lastBackup || null };
+        await dbUpdate(upd); closeAllSheets(); clearMemo(); UI.rankSeason = null; resetBuilder();
+        location.hash = '#/inicio'; toast('✅ Copia recuperada', 3500);
+      } catch (e){ console.error(e); toast('⚠️ No se pudo recuperar: ' + e.message, 5000); }
+    });
+  };
+  inp.click();
 });
 ACT.cleanup = needAdmin(() => confirmBox('Se borrarán el chat, las votaciones MVP, las convocatorias y los PIN de jugadores de la versión anterior. Jugadores, partidos y caja no se tocan.', 'Borrar', async () => {
   const upd = { chat:null, votes:null, convocatorias:null, 'config/tesPin':null, 'config/playerPin':null, 'config/adminPin':null };

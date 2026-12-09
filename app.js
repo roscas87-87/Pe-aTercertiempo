@@ -984,7 +984,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>📢</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v9<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v10<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Temporadas
 PAGES.temporadas = () => {
@@ -1011,7 +1011,8 @@ PAGES.temporadas = () => {
     <div class="tiny mu" style="margin-bottom:10px">${fDate(s.startDate)} → ${fDate(s.endDate)} · ${plural(s.totalMatches||0,'jornada')}</div>
     ${s.champion ? `<div class="alert info" style="margin-bottom:8px">🥇 <span><b style="font-size:15px">${esc(s.champion)}</b><br><span class="tiny">Campeón</span></span></div>` : ''}
     <div class="small mu" style="display:flex;gap:14px;flex-wrap:wrap">${s.topScorer ? `<span>⚽ Pichichi: <b class="ok">${esc(s.topScorer)}</b></span>` : ''}${s.topMvp ? `<span>⭐ Más MVP: <b class="gold">${esc(s.topMvp)}</b></span>` : ''}</div>
-    ${s.table?.length ? `<details class="dt2"><summary>Clasificación final</summary>${miniTable(s.table.map(r => ({...r, _key:r.key, photo:S.players[r.key]?.photo})))}</details>` : ''}</div>`).join('');
+    ${s.table?.length ? `<details class="dt2"><summary>Clasificación final</summary>${miniTable(s.table.map(r => ({...r, _key:r.key, photo:S.players[r.key]?.photo})))}</details>` : ''}
+    ${IS_ADMIN ? `<button class="btn danger full sm" style="margin-top:10px" data-act="seasonDel" data-arg="${esc(s._key)}">🗑️ Borrar temporada</button>` : ''}</div>`).join('');
   return h;
 };
 function miniTable(rows){
@@ -1124,6 +1125,15 @@ ACT.seasonEdit = needAdmin(() => {
   $('#si-save', b).onclick = async () => { // conserva los puntos de quien no aparece en la lista
     const keep = Object.fromEntries(Object.entries(act.initial || {}).filter(([k]) => !$(`.ini-in[data-k="${CSS.escape(k)}"]`, b)));
     await set(ref(db, `seasons/${act._key}/initial`), { ...keep, ...readInitial(b) }); closeAllSheets(); toast('✅ Puntos guardados'); };
+});
+ACT.seasonDel = needAdmin(k => {
+  const s = seasonObj(k); if (!s || !s.endDate) return;
+  const ms = matchesOf(s);
+  confirmBox(`¿Borrar <b>${esc(s.name)}</b> del palmarés?${ms.length ? `<br><span class="small mu">También se borran sus ${plural(ms.length,'partido')} y dejarán de contar en el total histórico de los jugadores.</span>` : ''}<br><span class="small" style="color:var(--bad)">No se puede deshacer.</span>`, 'Borrar para siempre', async () => {
+    const upd = { ['seasons/' + k]: null }; ms.forEach(m => upd['matches/' + m._key] = null);
+    if (UI.rankSeason === k) UI.rankSeason = null;
+    await dbUpdate(upd); toast(`🗑️ ${esc(s.name)} borrada`);
+  });
 });
 ACT.seasonClose = needAdmin(() => {
   const act = activeSeason(); if (!act) return;

@@ -35,13 +35,14 @@ const $ = (sel, root=document) => root.querySelector(sel);
 const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr = o => o ? Object.entries(o).map(([k,v]) => ({...v, _key:k})) : [];
-const players = () => arr(S.players).sort((a,b) => (a.name||'').localeCompare(b.name||'', 'es'));
+const everyone = () => arr(S.players).sort((a,b) => (a.name||'').localeCompare(b.name||'', 'es'));
+const players = () => everyone().filter(p => p.rol !== 'invitado');   // jugadores de la peña
 // Invitados: gente que viene a jugar algún día sin ser de la peña. Juegan y marcan, pero no entran en la clasificación.
 const person = k => S.players[k] || S.guests[k] || {};
-const isGuest = k => !S.players[k] && !!S.guests[k];
+const isGuest = k => S.players[k] ? S.players[k].rol === 'invitado' : !!S.guests[k];
 const pName = k => person(k).name || '—';
 const guestTag = k => isGuest(k) ? ' <span class="bdg mu" style="padding:1px 6px;font-size:9px">Inv.</span>' : '';
-const guests = () => arr(S.guests).sort((a,b) => (b.lastPlayed||'').localeCompare(a.lastPlayed||'') || (a.name||'').localeCompare(b.name||'', 'es'));
+const guests = () => everyone().filter(p => p.rol === 'invitado').sort((a,b) => (b.lastPlayed||'').localeCompare(a.lastPlayed||'') || (a.name||'').localeCompare(b.name||'', 'es'));
 const ymd = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today = () => ymd(new Date());
 const dt = s => new Date((s||today())+'T12:00:00');
@@ -304,6 +305,11 @@ function render(now){
     const act = activeSeason();
     $('#hdr-sub').textContent = act ? `${act.name} · Jornada ${matchesOf(act).length}` : (IS_ADMIN ? 'Modo administrador' : ' ');
     if (loaded.size < 3){ return; }
+    if (IS_ADMIN && loaded.has('guests') && loaded.has('players') && Object.keys(S.guests || {}).length && !render._mig){
+      render._mig = true; const upd = {};
+      for (const [k, g] of Object.entries(S.guests)){ upd['players/' + k] = { name: g.name, rol:'invitado', pos:'Centrocampista', pay:'pendiente', createdAt: g.createdAt || Date.now(), ...(g.lastPlayed ? { lastPlayed: g.lastPlayed } : {}) }; upd['guests/' + k] = null; }
+      dbUpdate(upd);
+    }
     try { $('#app').innerHTML = `<div class="page">${PAGES[UI.page]()}</div>`; }
     catch (e){ console.error(e); $('#app').innerHTML = `<div class="alert red">⚠️ Error al mostrar la página: ${esc(e.message)}</div>`; }
   }, now ? 0 : 60);
@@ -540,7 +546,7 @@ function builderView(){
   if (others.length) h += `<div class="h2" style="font-size:17px">Fuera de la temporada</div><p class="tiny mu" style="margin:-4px 0 8px">Si juegan, se meten solos en ${esc(act.name)} al guardar el partido.</p>` + others.map(selRow).join('');
   const gs = guests();
   h += `<div class="h2" style="font-size:17px">Invitados</div><p class="tiny mu" style="margin:-4px 0 8px">Juegan y marcan, pero no salen en la clasificación. Se quedan guardados para otro día.</p>`
-    + gs.map(g => { const on = b.sel.has(g._key), n = stats(g._key, null).played + seasonsArr().reduce((a,s) => a + stats(g._key, s).played, 0);
+    + gs.filter(g => !g.lesionado && !g.sancionado).map(g => { const on = b.sel.has(g._key), n = career(g._key).played;
       return `<div class="selp ${on?'on':''}" data-act="bSel" data-arg="${esc(g._key)}"><div class="ck">${on?'✓':''}</div>${ava(g,34)}
         <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${esc(g.name)} <span class="bdg mu" style="padding:1px 6px;font-size:9px">Invitado</span></div><div class="tiny mu">${n ? plural(n,'partido jugado','partidos jugados') : 'Aún no ha jugado'}</div></div></div>`; }).join('')
     + `<div style="display:flex;gap:8px;margin-top:6px"><input class="inp" id="g-new" placeholder="Nombre del invitado" autocomplete="off" style="flex:1"><button class="btn ghost" data-act="addGuest">➕ Invitado</button></div>`;
@@ -551,9 +557,9 @@ function builderView(){
 ACT.addGuest = needAdmin(async () => {
   const inp = $('#g-new'), name = (inp?.value || '').trim().replace(/\s+/g, ' ');
   if (!name){ toast('⚠️ Escribe el nombre del invitado'); inp?.focus(); return; }
-  const same = guests().find(g => (g.name||'').toLowerCase() === name.toLowerCase()) || players().find(p => (p.name||'').toLowerCase() === name.toLowerCase());
+  const same = everyone().find(p => (p.name||'').toLowerCase() === name.toLowerCase());
   if (same){ UI.builder.sel.add(same._key); toast(`✅ ${esc(same.name)} ya estaba: marcado`); render(true); return; }
-  const r = push(ref(db, 'guests'), { name, createdAt: Date.now() }); UI.builder.sel.add(r.key); await r;
+  const r = push(ref(db, 'players'), { name, rol:'invitado', pos:'Centrocampista', pay:'pendiente', createdAt: Date.now() }); UI.builder.sel.add(r.key); await r;
   toast(`✅ Invitado ${esc(name)} añadido`); render(true);
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'g-new' && e.key === 'Enter'){ e.preventDefault(); ACT.addGuest(); } });
@@ -706,8 +712,8 @@ function matchEditor(mode, m, key){
       const { startedAt, mvpVoting, mvpCandidates, matchRecord, matchKey, ...base } = m;
       const rec = { ...base, ...fields, savedAt: Date.now(), ...(act ? { seasonId: act._key } : {}) };
       const upd = { ['matches/' + k]: rec }; if (mode === 'finish') upd.activeMatch = null;
-      if (act?.roster) [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (S.players[p] && !act.roster[p]) upd[`seasons/${act._key}/roster/${p}`] = true; });
-      [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (isGuest(p)) upd[`guests/${p}/lastPlayed`] = rec.date; });
+      if (act?.roster) [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (S.players[p] && !isGuest(p) && !act.roster[p]) upd[`seasons/${act._key}/roster/${p}`] = true; });
+      [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (isGuest(p)) upd[`${S.players[p] ? 'players' : 'guests'}/${p}/lastPlayed`] = rec.date; });
       await dbUpdate(upd);
       if (mode === 'direct') resetBuilder();
       closeAllSheets(); UI.partidosTab = 'historial'; location.hash = '#/partidos'; render(true);
@@ -785,7 +791,7 @@ PAGES.jugadores = () => {
   const gs = guests();
   if (gs.length) h += `<div class="h2">Invitados <span class="mu small" style="font-family:var(--fb);letter-spacing:0">${gs.length}</span></div>`
     + gs.map(g => { const car = career(g._key);
-      return `<div class="prow tap" data-act="guest" data-arg="${esc(g._key)}">${ava(g,38)}<div class="pi"><div class="pn">${esc(g.name)}</div>
+      return `<div class="prow tap" data-act="profile" data-arg="${esc(g._key)}">${ava(g,38)}<div class="pi"><div class="pn">${esc(g.name)}</div>
         <div class="ps">${car.played ? `${plural(car.played,'partido')} · ⚽ ${car.goals}` : 'Aún no ha jugado'}${g.lastPlayed ? ' · último ' + fDate(g.lastPlayed,{day:'numeric',month:'short'}) : ''}</div></div><span class="bdg mu">Invitado</span></div>`; }).join('');
   if (IS_ADMIN) h += `<button class="fab" data-act="editPlayer" aria-label="Añadir jugador">+</button>`;
   return h;
@@ -815,7 +821,7 @@ ACT.profile = k => {
     <div class="center" style="margin-top:-18px"><div style="display:flex;justify-content:center">${ava(p, 96)}</div>
       <div style="font-family:var(--fd);font-size:32px;letter-spacing:1px;margin-top:10px">${p.num ? `<span class="gold">${esc(p.num)}</span> ` : ''}${esc(p.name)}</div>
       <div class="mu small">${POS_IC[p.pos]||''} ${esc(p.pos||'')}${p.bday ? ` · 🎂 ${fDate(p.bday,{day:'numeric',month:'long'})}` : ''}</div>
-      <div style="display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap">${payBadge(p.pay)}${p.lesionado?'<span class="bdg warn">🤕 Lesionado</span>':''}${p.sancionado?'<span class="bdg no">🟥 Sancionado</span>':''}${sk>=2?`<span class="bdg warn">🔥 ${sk} victorias seguidas</span>`:''}</div>
+      <div style="display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap">${p.rol === 'invitado' ? '<span class="bdg mu">👤 Invitado · no puntúa en la clasificación</span>' : payBadge(p.pay)}${p.lesionado?'<span class="bdg warn">🤕 Lesionado</span>':''}${p.sancionado?'<span class="bdg no">🟥 Sancionado</span>':''}${sk>=2?`<span class="bdg warn">🔥 ${sk} victorias seguidas</span>`:''}</div>
     </div>
     <div class="h2">${act ? esc(act.name) : 'Temporada'}</div>
     <div class="grid3">
@@ -835,8 +841,8 @@ ACT.profile = k => {
       <div><b style="font-family:var(--fd);font-size:24px">${car.mvp}</b><div class="tiny mu">MVP</div></div></div>
     <div class="h2">Logros</div><div class="badges">${BADGES.map(x => `<div class="bitem ${x.t(car)?'':'off'}"><div>${x.i}</div>${x.n}</div>`).join('')}</div>
     ${IS_ADMIN ? `<div class="stack" style="margin-top:18px"><button class="btn primary full" data-act="editPlayer" data-arg="${esc(k)}">✏️ Editar jugador</button>
-      ${act ? `<button class="btn ghost full" data-act="adjustPts" data-arg="${esc(k)}">🎯 Ponerle puntos a mano en ${esc(act.name)}</button>` : ''}
-      ${p.phone && p.pay !== 'pagado' ? `<button class="btn wa full" data-act="remind" data-arg="${esc(k)}">📲 Recordarle la cuota</button>` : ''}</div>` : ''}`);
+      ${act && p.rol !== 'invitado' ? `<button class="btn ghost full" data-act="adjustPts" data-arg="${esc(k)}">🎯 Ponerle puntos a mano en ${esc(act.name)}</button>` : ''}
+      ${p.phone && p.pay !== 'pagado' && p.rol !== 'invitado' ? `<button class="btn wa full" data-act="remind" data-arg="${esc(k)}">📲 Recordarle la cuota</button>` : ''}</div>` : ''}`);
   b.parentElement.querySelector('.sheet-t').remove();
 };
 ACT.adjustPts = needAdmin(k => {
@@ -857,60 +863,50 @@ ACT.adjustPts = needAdmin(k => {
     await dbUpdate(upd); closeAllSheets(); toast(`✅ Puntos de ${esc(p.name)} guardados`);
   };
 });
-ACT.guest = k => {
-  const g = S.guests[k]; if (!g) return; const car = career(k);
-  const b = openSheet(`👤 ${esc(g.name)}`, `<p class="mu small" style="margin-bottom:12px">Invitado · no sale en la clasificación</p>
-    <div class="grid3"><div class="stat"><div class="v">${car.played}</div><div class="l">Partidos</div></div><div class="stat"><div class="v ok">${car.goals}</div><div class="l">Goles</div></div><div class="stat"><div class="v">${car.wins}</div><div class="l">Victorias</div></div></div>
-    ${IS_ADMIN ? `<div class="stack" style="margin-top:16px">
-      <div class="fg" style="margin:0"><label class="fl">Nombre</label><div style="display:flex;gap:8px"><input class="inp" id="gu-n" value="${esc(g.name)}" style="flex:1"><button class="btn ghost" id="gu-ren">Guardar</button></div></div>
-      <button class="btn primary full" id="gu-up">⬆️ Hacer jugador de la peña</button>
-      <p class="tiny mu">Pasa a la lista de jugadores con sus partidos de invitado. Desde ese momento puntúa en la clasificación.</p>
-      <button class="btn danger full" id="gu-del">🗑️ Borrar invitado</button></div>` : ''}`);
-  if (!IS_ADMIN) return;
-  $('#gu-ren', b).onclick = async () => { const n = $('#gu-n', b).value.trim(); if (!n) return; await update(ref(db, 'guests/' + k), { name: n }); closeSheet(); toast('✅ Nombre guardado'); };
-  $('#gu-up', b).onclick = () => confirmBox(`¿Pasar a <b>${esc(g.name)}</b> a jugador de la peña?`, 'Hacer jugador', async () => {
-    const act = activeSeason(), upd = { ['players/' + k]: { name: g.name, pos:'Centrocampista', pay:'pendiente', createdAt: Date.now() }, ['guests/' + k]: null };
-    if (act?.roster) upd[`seasons/${act._key}/roster/${k}`] = true;
-    await dbUpdate(upd); closeAllSheets(); toast(`✅ ${esc(g.name)} ya es jugador. Complétale la ficha en Jugadores`, 4000);
-  }, false);
-  $('#gu-del', b).onclick = () => confirmBox(`¿Borrar a <b>${esc(g.name)}</b>?${car.played ? '<br><span class="small mu">En los partidos que jugó aparecerá como “—”.</span>' : ''}`, 'Borrar', async () => {
-    await remove(ref(db, 'guests/' + k)); closeAllSheets(); toast('🗑️ Invitado borrado'); });
-};
 ACT.remind = k => { const p = S.players[k], c = cfg();
   wa(`Hola ${p.name} 👋 Te recordamos que tienes pendiente la cuota de la ${c.name}: *${c.cuota} €*. ¡Gracias! ⚽`, p.phone); };
 
 ACT.editPlayer = needAdmin(k => {
-  const p = k ? (S.players[k] || {}) : {}; let photo = p.photo || null;
+  const p = k ? (S.players[k] || {}) : {}; let photo = p.photo || null; const wasGuest = p.rol === 'invitado';
   const b = openSheet(k ? '✏️ Editar jugador' : '➕ Nuevo jugador', `
     <div class="photo" id="pe-photo">${photo ? `<img src="${esc(photo)}" alt="">` : '📸<small>Foto</small>'}</div>
+    <div class="fg"><label class="fl">Tipo</label><div class="seg" id="pe-rol">
+      <button type="button" data-v="jugador" class="${!wasGuest?'on':''}">⚽ De la peña</button>
+      <button type="button" data-v="invitado" class="${wasGuest?'on':''}">👤 Invitado</button></div>
+      <div class="tiny mu" style="margin-top:6px" id="pe-rol-h"></div></div>
     <div class="grid2" style="grid-template-columns:2fr 1fr"><div class="fg"><label class="fl">Nombre</label><input class="inp" id="pe-name" value="${esc(p.name||'')}" placeholder="Nombre" autocomplete="off"></div>
       <div class="fg"><label class="fl">Dorsal</label><input class="inp" id="pe-num" type="number" inputmode="numeric" value="${esc(p.num||'')}" placeholder="7"></div></div>
     <div class="fg"><label class="fl">Posición</label><div class="seg" id="pe-pos">${POS.map(x => `<button type="button" data-v="${x}" class="${(p.pos||'Centrocampista')===x?'on':''}">${POS_IC[x]}<br><span class="tiny">${x.slice(0,3).toUpperCase()}</span></button>`).join('')}</div></div>
     <div class="grid2"><div class="fg"><label class="fl">📱 Móvil</label><input class="inp" id="pe-phone" type="tel" value="${esc(p.phone||'')}" placeholder="612345678"></div>
       <div class="fg"><label class="fl">🎂 Cumpleaños</label><input class="inp" id="pe-bday" type="date" value="${esc(p.bday||'')}"></div></div>
-    <div class="fg"><label class="fl">Cuota</label><div class="seg" id="pe-pay">
+    <div class="fg" id="pe-pay-g"><label class="fl">Cuota</label><div class="seg" id="pe-pay">
       <button type="button" data-v="pagado" class="okk ${p.pay==='pagado'?'on':''}">✅ Pagado</button>
       <button type="button" data-v="parcial" class="${p.pay==='parcial'?'on':''}">⚠️ Parcial</button>
       <button type="button" data-v="pendiente" class="badd ${!p.pay||p.pay==='pendiente'?'on':''}">❌ Pendiente</button></div></div>
     <label class="sw"><div><b class="small">🤕 Lesionado</b><div class="tiny mu">No sale al hacer equipos</div></div><input type="checkbox" id="pe-les" ${p.lesionado?'checked':''}><span class="tg"></span></label>
     <label class="sw"><div><b class="small">🟥 Sancionado</b><div class="tiny mu">No sale al hacer equipos</div></div><input type="checkbox" id="pe-san" ${p.sancionado?'checked':''}><span class="tg"></span></label>
-    ${activeSeason()?.roster ? `<label class="sw"><div><b class="small">🏁 Juega ${esc(activeSeason().name)}</b><div class="tiny mu">Sale en la clasificación de esta temporada</div></div><input type="checkbox" id="pe-ros" ${!k || inRoster(activeSeason(), k) ? 'checked' : ''}><span class="tg"></span></label>` : ''}
+    ${activeSeason()?.roster ? `<label class="sw" id="pe-ros-g"><div><b class="small">🏁 Juega ${esc(activeSeason().name)}</b><div class="tiny mu">Sale en la clasificación de esta temporada</div></div><input type="checkbox" id="pe-ros" ${!k || wasGuest || inRoster(activeSeason(), k) ? 'checked' : ''}><span class="tg"></span></label>` : ''}
     <div class="sheet-foot"><div style="display:flex;gap:8px">${k ? `<button class="btn danger" id="pe-del">🗑️</button>` : ''}<button class="btn primary" style="flex:1" id="pe-save">💾 Guardar</button></div></div>`);
   $$('.seg', b).forEach(sg => sg.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; $$('button', sg).forEach(x => x.classList.toggle('on', x === t)); }));
+  const rolUI = () => { const g = $('#pe-rol .on', b)?.dataset.v === 'invitado';
+    $('#pe-pay-g', b).style.display = g ? 'none' : ''; if ($('#pe-ros-g', b)) $('#pe-ros-g', b).style.display = g ? 'none' : '';
+    $('#pe-rol-h', b).textContent = g ? 'Juega partidos y marca goles, pero no sale en la clasificación ni paga cuota.' : 'Sale en la clasificación y en las cuotas.'; };
+  $('#pe-rol', b).addEventListener('click', () => setTimeout(rolUI)); rolUI();
   $('#pe-photo', b).onclick = async () => { const ph = await pickPhoto(); if (ph){ photo = ph; $('#pe-photo', b).innerHTML = `<img src="${ph}" alt="">`; } };
   if (!k) setTimeout(() => $('#pe-name', b).focus(), 300);
   $('#pe-save', b).onclick = async () => {
     const name = $('#pe-name', b).value.trim().replace(/\s+/g, ' ');
     if (!name){ toast('⚠️ Escribe el nombre'); return; }
-    if (players().some(x => x._key !== k && (x.name||'').toLowerCase() === name.toLowerCase())){ toast('⚠️ Ya hay un jugador con ese nombre'); return; }
+    if (everyone().some(x => x._key !== k && (x.name||'').toLowerCase() === name.toLowerCase())){ toast('⚠️ Ya hay un jugador con ese nombre'); return; }
+    const guest = $('#pe-rol .on', b)?.dataset.v === 'invitado';
     const data = { name, num: parseInt($('#pe-num', b).value) || null, pos: $('#pe-pos .on', b)?.dataset.v || 'Centrocampista',
       phone: $('#pe-phone', b).value.trim() || null, bday: $('#pe-bday', b).value || null, pay: $('#pe-pay .on', b)?.dataset.v || 'pendiente',
-      lesionado: $('#pe-les', b).checked, sancionado: $('#pe-san', b).checked, photo: photo || null };
+      lesionado: $('#pe-les', b).checked, sancionado: $('#pe-san', b).checked, photo: photo || null, rol: guest ? 'invitado' : null };
     let key = k;
     if (k) await update(ref(db, 'players/' + k), data); else { const r = push(ref(db, 'players'), { ...data, createdAt: Date.now() }); key = r.key; await r; }
     const act = activeSeason(), ros = $('#pe-ros', b);
-    if (act?.roster && ros && ros.checked !== inRoster(act, key)) await set(ref(db, `seasons/${act._key}/roster/${key}`), ros.checked || null);
-    closeAllSheets(); toast(k ? '✅ Jugador actualizado' : `✅ ${esc(name)} añadido`);
+    if (act?.roster && ros && !guest && ros.checked !== !!act.roster[key]) await set(ref(db, `seasons/${act._key}/roster/${key}`), ros.checked || null);
+    closeAllSheets(); toast(wasGuest && !guest ? `✅ ${esc(name)} ya es de la peña` : k ? '✅ Jugador actualizado' : `✅ ${esc(name)} añadido${guest ? ' como invitado' : ''}`);
   };
   if (k) $('#pe-del', b).onclick = () => {
     const used = allMatches().some(m => sideOf(m, k));
@@ -929,7 +925,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>📢</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v7<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v8<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Temporadas
 PAGES.temporadas = () => {
@@ -975,7 +971,7 @@ function initialTable(ini, keys){
 }
 async function quickAddPlayer(name){
   name = (name || '').trim().replace(/\s+/g, ' '); if (!name) return null;
-  if (players().some(x => (x.name||'').toLowerCase() === name.toLowerCase())){ toast('⚠️ Ya hay un jugador con ese nombre'); return null; }
+  if (everyone().some(x => (x.name||'').toLowerCase() === name.toLowerCase())){ toast('⚠️ Ya hay un jugador con ese nombre'); return null; }
   const r = push(ref(db, 'players'), { name, pos:'Centrocampista', pay:'pendiente', createdAt: Date.now() }); await r; return r.key;
 }
 function rosterPicker(root, sel, onChange){

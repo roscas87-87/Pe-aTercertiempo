@@ -165,7 +165,8 @@ function confirmBox(msg, okLabel, fn, danger=true){
 //  iniciales de la temporada. No hay contadores que se descuadren.
 // ════════════════════════════════════════════════════════════════
 const memo = new Map();
-const clearMemo = () => memo.clear();
+const rMemo = new Map();
+const clearMemo = () => { memo.clear(); rMemo.clear(); };
 const seasonsArr = () => arr(S.seasons);
 function seasonObj(id){ const s = id && S.seasons[id]; return s ? {...s, _key:id} : null; }
 function activeSeason(){ const s = seasonObj(S.config.activeSeason); return s && !s.endDate ? s : null; }
@@ -288,7 +289,7 @@ function openLogin(){
 //  RENDER / NAVEGACIÓN
 // ════════════════════════════════════════════════════════════════
 const PAGES = {};
-const SUBPAGES = ['calendario','noticias','caja','temporadas','muro','ajustes','estadisticas'];
+const SUBPAGES = ['calendario','noticias','caja','temporadas','muro','ajustes','estadisticas','normas'];
 function route(){
   const p = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   UI.page = PAGES[p] ? p : 'inicio';
@@ -466,8 +467,18 @@ ACT.matchDetail = k => {
     <div class="row2" style="margin-top:14px"><button class="btn wa" data-act="shareResult" data-arg="${esc(k)}">📲 Texto</button><button class="btn gold" data-act="resultImg" data-arg="${esc(k)}">🖼️ Imagen</button></div>
     ${IS_ADMIN ? `<div class="row2" style="margin-top:8px"><button class="btn ghost" data-act="editMatch" data-arg="${esc(k)}">✏️ Editar</button><button class="btn danger" data-act="delMatch" data-arg="${esc(k)}">🗑️ Borrar</button></div>` : ''}`);
 };
-ACT.delMatch = needAdmin(k => confirmBox('¿Borrar este partido? Se quitará de la clasificación.', 'Borrar', async () => {
-  await remove(ref(db, 'matches/' + k)); closeAllSheets(); toast('🗑️ Partido borrado');
+// Multas por tarjeta: se apuntan en caja ligadas al partido; al editarlo o borrarlo se rehacen
+function finesUpd(matchKey, f){
+  const upd = {}, c = cfg(), yA = +S.config.multaAmarilla || 0, rA = +S.config.multaRoja || 0;
+  arr(S.caja).filter(m => m.matchKey === matchKey && m.categoria === 'Multas').forEach(m => upd['caja/' + m._key] = null);
+  if (f){ const add = (k, n, eur, tipo) => { if (!eur || !n) return;
+      upd['caja/' + newKey('caja')] = { tipo:'ingreso', concepto:`Multa ${tipo === 'y' ? '🟨' : '🟥'}${n > 1 ? ' ×' + n : ''} · ${pName(k)}`, importe: eur * n, categoria:'Multas', date: f.date || today(), ts: Date.now(), matchKey, playerKey:k }; };
+    Object.entries(f.yellowCards || {}).forEach(([k,n]) => add(k, +n, yA, 'y'));
+    Object.entries(f.redCards || {}).forEach(([k,n]) => add(k, +n, rA, 'r')); }
+  return upd;
+}
+ACT.delMatch = needAdmin(k => confirmBox('¿Borrar este partido? Se quitará de la clasificación (y sus multas de la caja, si las hay).', 'Borrar', async () => {
+  await dbUpdate({ ['matches/' + k]: null, ...finesUpd(k, null) }); closeAllSheets(); toast('🗑️ Partido borrado');
 }));
 
 function resultText(m){
@@ -535,6 +546,50 @@ async function resultCanvas(m){
   x.fillStyle = 'rgba(255,255,255,.4)'; x.font = `600 24px ${FB}`; x.fillText(location.host || '3tiemposfc.es', W/2, H-28);
   return cv;
 }
+async function seasonCanvas(s){
+  const c = cfg(), sum = s.table?.length ? s : { ...s, ...summary(s) }, t = (sum.table || []).slice(0, 3);
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  try { await Promise.all([document.fonts.load('100px "Bebas Neue"'), document.fonts.load('800 40px Inter')]); } catch {}
+  const FD = '"Bebas Neue", Impact, "Arial Narrow", sans-serif', FB = 'Inter, system-ui, sans-serif';
+  let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.6, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
+  g = x.createRadialGradient(W/2, 470, 10, W/2, 470, 520); g.addColorStop(0, 'rgba(245,194,43,.35)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg'; });
+  if (img){ x.save(); x.beginPath(); x.arc(W/2, 140, 84, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-84, 56, 168, 168); x.restore();
+    x.lineWidth = 7; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 140, 86, 0, Math.PI*2); x.stroke(); }
+  x.textAlign = 'center';
+  x.fillStyle = '#f5c22b'; x.font = `700 30px ${FB}`; x.fillText(c.name.toUpperCase(), W/2, 272, W-120);
+  x.fillStyle = '#fff'; x.font = `86px ${FD}`; x.fillText(String(s.name).toUpperCase(), W/2, 356, W-100);
+  x.fillStyle = '#a7959a'; x.font = `600 28px ${FB}`; x.fillText(`${plural(sum.totalMatches || 0, 'jornada')}${s.endDate ? ' · ' + fDate(s.startDate) + ' → ' + fDate(s.endDate) : ''}`, W/2, 400, W-120);
+  // campeón
+  x.font = `120px ${FD}`; x.fillText('🏆', W/2, 540);
+  x.fillStyle = '#f5c22b'; x.font = `800 30px ${FB}`; x.fillText('CAMPEÓN', W/2, 594);
+  x.fillStyle = '#fff'; x.font = `120px ${FD}`; x.fillText(String(t[0]?.name || sum.champion || '—').toUpperCase(), W/2, 704, W-120);
+  if (t[0]) { x.fillStyle = '#f5c22b'; x.font = `56px ${FD}`; x.fillText(`${t[0].pts} PUNTOS`, W/2, 762); }
+  // podio 2º y 3º
+  const pod = (r, cx, medal) => { if (!r) return; rrect(x, cx-210, 810, 420, 130, 26, 'rgba(0,0,0,.4)', 'rgba(255,255,255,.12)');
+    x.fillStyle = '#fff'; x.font = `800 34px ${FB}`; x.fillText(`${medal} ${r.name}`, cx, 866, 380); x.fillStyle = '#a7959a'; x.font = `600 28px ${FB}`; x.fillText(`${r.pts} pts · ${r.played} PJ`, cx, 912); };
+  pod(t[1], 290, '🥈'); pod(t[2], W-290, '🥉');
+  // premios
+  const awards = [['⚽', 'Pichichi', sum.topScorer], ['⭐', 'Más MVP', sum.topMvp]];
+  const best = f => { const r = [...(sum.table || [])].sort((a,b) => (b[f]||0) - (a[f]||0))[0]; return r && r[f] > 0 ? r.name : null; };
+  const asis = best('assists'); if (asis) awards.push(['🅰️', 'Asistente', asis]);
+  const list = awards.filter(a => a[2]), w = (W - 120) / Math.max(1, list.length);
+  list.forEach(([i, l, n], idx) => { const cx = 60 + w*idx + w/2; x.font = `64px ${FD}`; x.fillStyle = '#fff'; x.fillText(i, cx, 1060);
+    x.fillStyle = '#a7959a'; x.font = `700 24px ${FB}`; x.fillText(l.toUpperCase(), cx, 1102); x.fillStyle = '#fff'; x.font = `800 34px ${FB}`; x.fillText(n, cx, 1148, w - 20); });
+  x.fillStyle = 'rgba(255,255,255,.4)'; x.font = `600 24px ${FB}`; x.fillText(location.host || '3tiemposfc.es', W/2, H-30);
+  return cv;
+}
+async function showCanvas(cv, title, fname){
+  const url = cv.toDataURL('image/png'), blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], fname, { type:'image/png' });
+  const b = openSheet(title, `<img src="${url}" alt="" style="width:100%;border-radius:14px;border:1px solid var(--b2);display:block">
+    <div class="stack" style="margin-top:12px">${navigator.canShare?.({ files:[file] }) ? '<button class="btn wa full" id="ci-share">📲 Compartir imagen</button>' : ''}
+      <button class="btn ghost full" id="ci-dl">⬇️ Descargar imagen</button></div>`);
+  $('#ci-share', b)?.addEventListener('click', async () => { try { await navigator.share({ files:[file], text: `⚽ ${cfg().name}` }); } catch {} });
+  $('#ci-dl', b).onclick = () => { const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); };
+}
+ACT.seasonImg = async k => { const s = seasonObj(k); if (!s) return; toast('🖼️ Preparando la imagen…', 1500);
+  await showCanvas(await seasonCanvas(s), `🏆 ${esc(s.name)}`, `resumen-${String(s.name).replace(/\s+/g,'-').toLowerCase()}.png`); };
 ACT.resultImg = async k => {
   const m = {...S.matches[k], _key:k}; if (!S.matches[k]) return;
   toast('🖼️ Preparando la imagen…', 1500);
@@ -551,7 +606,28 @@ ACT.resultImg = async k => {
 };
 
 // ── Crear partido (solo admin)
-function rating(k){ const st = stats(k); return (st.pts + 3) / (st.played + 2); } // media de puntos suavizada
+// Fuerza para igualar equipos: mezcla el nivel que pone el admin (1-5) con los puntos por partido.
+// El nivel pesa como 4 partidos, así que al principio manda el nivel y luego, los resultados.
+// Fuerza de cada jugador para igualar equipos (escala de "puntos por partido", 0 a 3):
+//  · Nivel que pone el admin (1-5): manda al principio y pesa como 5 partidos.
+//  · Todo su historial: puntos por partido (victorias/empates), goles por partido y forma de los últimos 5.
+//  Cuantos más partidos juega, más cuentan sus resultados reales y menos el nivel.
+function rating(k){
+  if (rMemo.has(k)) return rMemo.get(k);
+  const nv = +person(k).nivel || 0, prior = nv ? 0.3 + (nv - 1) * 0.6 : 1.5, K = nv ? 5 : 3;  // 1★=0.3 … 3★=1.5 … 5★=2.7
+  const ms = allMatches().filter(m => sideOf(m, k)); let pts = 0, goals = 0, recent = 0;
+  ms.forEach((m, i) => { const r = sideRes(m, sideOf(m, k)), p = r === 'V' ? 3 : r === 'E' ? 1 : 0; pts += p; goals += +(m.goalScorers?.[k] || 0); if (i >= ms.length - 5) recent += p; });
+  // puntos/ajustes iniciales de la temporada en curso cuentan como partidos ya jugados
+  const ini = activeSeason()?.initial?.[k]; let n = ms.length; if (ini?.played){ n += +ini.played; pts += +ini.pts || 0; goals += +ini.goals || 0; }
+  let r = prior;
+  if (n){
+    const ppg = pts / n, gpg = goals / n, last = Math.min(5, ms.length), form = last ? recent / last : ppg;
+    const perf = ppg + Math.min(0.6, gpg * 0.25) + 0.2 * (form - ppg);
+    r = (prior * K + perf * n) / (K + n);
+  }
+  rMemo.set(k, r); return r;
+}
+const stars = n => n ? '★'.repeat(n) + '<span style="opacity:.25">' + '★'.repeat(5 - n) + '</span>' : '';
 function makeTeams(keys, method){
   const ps = keys.map(k => ({ k, pos: S.players[k]?.pos || 'Centrocampista', r: rating(k) }));
   const nA = Math.ceil(ps.length / 2);
@@ -603,6 +679,9 @@ function builderView(){
         <button data-act="bMove" data-arg="${esc(k)}" title="Cambiar de equipo">⇄</button></div>`).join('')}</div>`; };
     h += `<div class="h2">Equipos</div>
       <div class="balance"><span>${Math.round(sa/tot*100)}%</span><div class="bar"><div style="width:${sa/tot*100}%;background:${esc(c.teamA.color)}"></div><div style="flex:1;background:${esc(c.teamB.color)}"></div></div><span>${Math.round(sb/tot*100)}%</span></div>
+      ${(() => { const avg = T => { const v = T.map(k => +person(k).nivel).filter(Boolean); return v.length ? (v.reduce((a,b) => a+b, 0) / v.length).toFixed(1) : '–'; };
+        const d = Math.abs(sa - sb) / tot * 100;
+        return `<div class="tiny mu center" style="margin:-4px 0 10px">Fuerza ${d < 4 ? '<b class="ok">muy igualada</b>' : d < 10 ? '<b class="gold">bastante igualada</b>' : '<b style="color:var(--bad)">desigual: prueba 🔄 Rehacer o mueve a alguien</b>'} · Nivel medio ★ ${avg(b.A)} vs ★ ${avg(b.B)}</div>`; })()}
       <div class="grid2">${col(b.A,'A')}${col(b.B,'B')}</div>
       <div class="pitch">${pitchSvg(b.A, b.B, c.teamA.color, c.teamB.color)}</div>
       <div class="stack">
@@ -621,7 +700,7 @@ function builderView(){
   if (!avail.length) h += `<div class="empty"><div class="i">👥</div><p>Primero añade jugadores en la pestaña <b>Jugadores</b>.</p></div>`;
   const selRow = p => { const on = b.sel.has(p._key);
     return `<div class="selp ${on?'on':''}" data-act="bSel" data-arg="${esc(p._key)}"><div class="ck">${on?'✓':''}</div>${ava(p,34)}
-      <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${esc(p.name)}</div><div class="tiny mu">${POS_IC[p.pos]||''} ${esc(p.pos||'')} · ${stats(p._key).pts} pts</div></div></div>`; };
+      <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${esc(p.name)}</div><div class="tiny mu">${POS_IC[p.pos]||''} ${esc(p.pos||'')} · ${stats(p._key).pts} pts${p.nivel ? ` · <span class="gold">${stars(+p.nivel)}</span>` : ''}</div></div></div>`; };
   h += avail.map(selRow).join('');
   if (others.length) h += `<div class="h2" style="font-size:17px">Fuera de la temporada</div><p class="tiny mu" style="margin:-4px 0 8px">Si juegan, se meten solos en ${esc(act.name)} al guardar el partido.</p>` + others.map(selRow).join('');
   const gs = guests();
@@ -807,6 +886,7 @@ function matchEditor(mode, m, key){
       <div class="mu" style="font-family:var(--fd);font-size:20px">–</div>
       <div class="col"><div class="tn" style="color:${esc(B.color)}">${esc(B.name)}</div><div class="step big"><button data-s="B|-1">−</button><b id="ed-sB">${ed.scoreB}</b><button data-s="B|1">+</button></div></div></div>
       <div class="center tiny mu" id="ed-hint" style="margin-top:8px"></div></div>
+    ${(+S.config.multaAmarilla || +S.config.multaRoja) ? `<div class="alert info" style="margin-bottom:12px">💸 <span>Las tarjetas se apuntan como multa en la caja: 🟨 ${+S.config.multaAmarilla || 0} € · 🟥 ${+S.config.multaRoja || 0} €</span></div>` : ''}
     <div class="fg"><label class="fl">⭐ MVP del partido</label><select class="inp" id="ed-mvp"><option value="">— Sin MVP —</option>
       ${[...A.players, ...B.players].map(k => `<option value="${esc(k)}" ${ed.mvp===k?'selected':''}>${esc(pName(k))}</option>`).join('')}</select></div>
     ${team(A)}${team(B)}
@@ -837,11 +917,12 @@ function matchEditor(mode, m, key){
       mvp: $('#ed-mvp', b).value || null, goalScorers: clean(ed.g), assists: clean(ed.a), yellowCards: clean(ed.y), redCards: clean(ed.r) };
     $('#ed-save', b).disabled = true;
     try {
-      if (mode === 'edit'){ await update(ref(db, 'matches/' + key), fields); closeAllSheets(); toast('✅ Partido actualizado'); return; }
+      if (mode === 'edit'){ await dbUpdate({ ...Object.fromEntries(Object.entries(fields).map(([f,v]) => [`matches/${key}/${f}`, v])), ...finesUpd(key, fields) });
+        closeAllSheets(); toast('✅ Partido actualizado'); return; }
       const act = activeSeason(), k = newKey('matches');
       const { startedAt, mvpVoting, mvpCandidates, matchRecord, matchKey, scheduled, createdAt, ...base } = m;
       const rec = { ...base, ...fields, savedAt: Date.now(), ...(act ? { seasonId: act._key } : {}) };
-      const upd = { ['matches/' + k]: rec }; if (mode === 'finish' || (mode === 'direct' && UI.builder.editing)) upd.activeMatch = null;
+      const upd = { ['matches/' + k]: rec, ...finesUpd(k, rec) }; if (mode === 'finish' || (mode === 'direct' && UI.builder.editing)) upd.activeMatch = null;
       if (act?.roster) [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (S.players[p] && !isGuest(p) && !act.roster[p]) upd[`seasons/${act._key}/roster/${p}`] = true; });
       [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (isGuest(p)) upd[`${S.players[p] ? 'players' : 'guests'}/${p}/lastPlayed`] = rec.date; });
       await dbUpdate(upd);
@@ -1022,6 +1103,9 @@ ACT.editPlayer = needAdmin(k => {
       <div class="tiny mu" style="margin-top:6px" id="pe-rol-h"></div></div>
     <div class="grid2" style="grid-template-columns:2fr 1fr"><div class="fg"><label class="fl">Nombre</label><input class="inp" id="pe-name" value="${esc(p.name||'')}" placeholder="Nombre" autocomplete="off"></div>
       <div class="fg"><label class="fl">Dorsal</label><input class="inp" id="pe-num" type="number" inputmode="numeric" value="${esc(p.num||'')}" placeholder="7"></div></div>
+    <div class="fg"><label class="fl">Nivel <span style="text-transform:none;letter-spacing:0;font-weight:600">· para hacer equipos igualados</span></label><div class="seg" id="pe-niv">
+      ${[1,2,3,4,5].map(n => `<button type="button" data-v="${n}" class="${+p.nivel===n?'on':''}"><span class="gold">${'★'.repeat(n)}</span></button>`).join('')}</div>
+      <div class="tiny mu" style="margin-top:5px">1 = flojo · 3 = normal · 5 = crack. Solo lo ve el admin.</div></div>
     <div class="fg"><label class="fl">Posición</label><div class="seg" id="pe-pos">${POS.map(x => `<button type="button" data-v="${x}" class="${(p.pos||'Centrocampista')===x?'on':''}">${POS_IC[x]}<br><span class="tiny">${x.slice(0,3).toUpperCase()}</span></button>`).join('')}</div></div>
     <div class="grid2"><div class="fg"><label class="fl">📱 Móvil</label><input class="inp" id="pe-phone" type="tel" value="${esc(p.phone||'')}" placeholder="612345678"></div>
       <div class="fg"><label class="fl">🎂 Cumpleaños</label><input class="inp" id="pe-bday" type="date" value="${esc(p.bday||'')}"></div></div>
@@ -1048,7 +1132,8 @@ ACT.editPlayer = needAdmin(k => {
     const guest = $('#pe-rol .on', b)?.dataset.v === 'invitado';
     const data = { name, num: parseInt($('#pe-num', b).value) || null, pos: $('#pe-pos .on', b)?.dataset.v || 'Centrocampista',
       phone: $('#pe-phone', b).value.trim() || null, bday: $('#pe-bday', b).value || null, pay: $('#pe-pay .on', b)?.dataset.v || 'pendiente',
-      lesionado: $('#pe-les', b).checked, sancionado: $('#pe-san', b).checked, photo: photo || null, rol: guest ? 'invitado' : null };
+      lesionado: $('#pe-les', b).checked, sancionado: $('#pe-san', b).checked, photo: photo || null, rol: guest ? 'invitado' : null,
+      nivel: parseInt($('#pe-niv .on', b)?.dataset.v) || null };
     let key = k;
     if (k) await update(ref(db, 'players/' + k), data); else { const r = push(ref(db, 'players'), { ...data, createdAt: Date.now() }); key = r.key; await r; }
     const act = activeSeason(), ros = $('#pe-ros', b);
@@ -1072,8 +1157,9 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>📢</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/estadisticas"><span>📈</span><b>Estadísticas</b><small>Parejas, rivales y récords</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
+  <a href="#/normas"><span>📜</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v14<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v16<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -1158,6 +1244,71 @@ PAGES.estadisticas = () => {
 };
 ACT.stScope = k => { UI.statsScope = k; render(true); };
 
+// ── Normas de la peña (texto que edita el admin; {dia}, {hora}, {cuota} se rellenan solos)
+const NORMAS_DEFAULT = `## ⏰ Puntualidad
+- El partido es el {dia} a las {hora}. Hay que estar en el campo 10 minutos antes, cambiado y listo.
+- Quien llegue tarde entra al banquillo hasta el siguiente cambio.
+- Si vas a llegar tarde, avisa en el grupo.
+
+## ✋ Convocatoria
+- La convocatoria se publica en la web. Mira los equipos antes de ir.
+- Si estás convocado y no puedes venir, avisa como muy tarde el día antes.
+- Quien falte dos veces sin avisar pierde la preferencia la semana siguiente.
+- Se puede traer un invitado avisando antes al administrador.
+
+## 💰 Cuotas
+- La cuota es de {cuota} € y se paga al empezar cada periodo.
+- Con lo recaudado se paga el campo, los balones, los petos y la cena de fin de temporada.
+- Si vas tarde con la cuota, el administrador te lo recordará por WhatsApp.
+
+## ⚽ En el campo
+- Los equipos los hace la app para que estén igualados. No se discuten 😉
+- Cada uno lleva su peto: {equipoA} o {equipoB}.
+- Se juega limpio: nada de entradas fuertes. Somos amigos y el lunes se trabaja.
+- Las discusiones se arreglan en el tercer tiempo, no en el campo.
+
+## 🟨 Tarjetas
+- Protestar, insultar o jugar sucio se paga con tarjeta.
+- Dos amarillas en el mismo partido son roja: fuera hasta el siguiente cambio.
+- Una roja directa supone sanción para el siguiente partido.
+
+## 🍺 Tercer tiempo
+- Al terminar, todos al bar. Es tan obligatorio como el partido.
+- El MVP elige la primera ronda… y el que más perdió la paga 🍻
+
+## 🏆 Temporada
+- La victoria vale 3 puntos, el empate 1 y la derrota 0.
+- Al final de la temporada se premia al campeón, al pichichi y al jugador con más MVP.`;
+function normasHtml(txt){
+  const c = cfg(), fill = t => t.replace(/\{dia\}/g, DAYS[c.day]).replace(/\{hora\}/g, c.time).replace(/\{cuota\}/g, String(c.cuota).replace('.', ','))
+    .replace(/\{equipoA\}/g, c.teamA.name).replace(/\{equipoB\}/g, c.teamB.name);
+  let h = '', list = false;
+  const close = () => { if (list){ h += '</ul>'; list = false; } };
+  fill(txt).split('\n').forEach(raw => { const l = raw.trim();
+    if (!l){ close(); return; }
+    if (l.startsWith('## ')){ close(); h += `</div><div class="card"><h3 style="font-family:var(--fd);font-size:24px;letter-spacing:.6px;font-weight:400;margin-bottom:8px">${esc(l.slice(3))}</h3>`; return; }
+    if (l.startsWith('- ')){ if (!list){ h += '<ul style="padding-left:18px;margin:0">'; list = true; } h += `<li style="margin:6px 0;line-height:1.55;font-size:14px;color:#e6d9dc">${esc(l.slice(2))}</li>`; return; }
+    close(); h += `<p style="margin:6px 0;line-height:1.55;font-size:14px;color:#e6d9dc">${esc(l)}</p>`; });
+  close();
+  return ('<div>' + h + '</div>').replace(/^<div><\/div>/, '');
+}
+PAGES.normas = () => {
+  const txt = S.config.normas || NORMAS_DEFAULT;
+  return `<div class="h1">Normas de la peña</div>
+    <p class="mu small" style="margin:-6px 0 14px">${esc(cfg().name)} · actualizadas ${S.config.normasFecha ? fDate(S.config.normasFecha) : 'hoy'}</p>
+    ${normasHtml(txt)}
+    <button class="btn wa full" style="margin-top:4px" data-act="shareNormas">📲 Mandar las normas al grupo</button>
+    ${IS_ADMIN ? `<button class="btn ghost full" style="margin-top:8px" data-act="editNormas">✏️ Editar normas</button>` : ''}`;
+};
+ACT.shareNormas = () => { const c = cfg(); wa(`📜 *Normas de la ${c.name}*\n\nLas tenéis aquí, ¡léelas! 👇\n${location.origin}/#/normas`); };
+ACT.editNormas = needAdmin(() => {
+  const b = openSheet('✏️ Editar normas', `<p class="mu small" style="margin-bottom:10px">Cada título empieza por <b>##</b> y cada norma por <b>-</b>. Puedes usar {dia}, {hora}, {cuota}, {equipoA} y {equipoB} y se rellenan solos con los ajustes.</p>
+    <textarea class="inp" id="nm-t" style="min-height:50vh;font-size:14px;font-family:ui-monospace,Menlo,monospace">${esc(S.config.normas || NORMAS_DEFAULT)}</textarea>
+    <div class="row2" style="margin-top:10px"><button class="btn ghost" id="nm-reset">↺ Las de ejemplo</button><button class="btn primary" id="nm-save">💾 Guardar</button></div>`);
+  $('#nm-reset', b).onclick = () => { $('#nm-t', b).value = NORMAS_DEFAULT; toast('Puestas las normas de ejemplo. Pulsa Guardar para confirmar'); };
+  $('#nm-save', b).onclick = async () => { await update(ref(db, 'config'), { normas: $('#nm-t', b).value.trim() || null, normasFecha: today() }); closeSheet(); toast('✅ Normas guardadas'); };
+});
+
 // ── Temporadas
 PAGES.temporadas = () => {
   const act = activeSeason(); let h = `<div class="h1">Temporadas</div>`;
@@ -1184,7 +1335,8 @@ PAGES.temporadas = () => {
     ${s.champion ? `<div class="alert info" style="margin-bottom:8px">🥇 <span><b style="font-size:15px">${esc(s.champion)}</b><br><span class="tiny">Campeón</span></span></div>` : ''}
     <div class="small mu" style="display:flex;gap:14px;flex-wrap:wrap">${s.topScorer ? `<span>⚽ Pichichi: <b class="ok">${esc(s.topScorer)}</b></span>` : ''}${s.topMvp ? `<span>⭐ Más MVP: <b class="gold">${esc(s.topMvp)}</b></span>` : ''}</div>
     ${s.table?.length ? `<details class="dt2"><summary>Clasificación final</summary>${miniTable(s.table.map(r => ({...r, _key:r.key, photo:S.players[r.key]?.photo})))}</details>` : ''}
-    ${IS_ADMIN ? `<button class="btn danger full sm" style="margin-top:10px" data-act="seasonDel" data-arg="${esc(s._key)}">🗑️ Borrar temporada</button>` : ''}</div>`).join('');
+    <button class="btn gold full sm" style="margin-top:10px" data-act="seasonImg" data-arg="${esc(s._key)}">🖼️ Imagen resumen</button>
+    ${IS_ADMIN ? `<button class="btn danger full sm" style="margin-top:8px" data-act="seasonDel" data-arg="${esc(s._key)}">🗑️ Borrar temporada</button>` : ''}</div>`).join('');
   return h;
 };
 function miniTable(rows){
@@ -1313,7 +1465,7 @@ ACT.seasonClose = needAdmin(() => {
   const t = table(act);
   confirmBox(`Se cierra <b>${esc(act.name)}</b>${t[0] ? ` con <b>${esc(t[0].name)}</b> como campeón 🥇` : ''}.<br><span class="small mu">Quedará en el palmarés con su clasificación y todos sus partidos. La próxima temporada empieza desde cero.</span>`, '🏁 Cerrar temporada', async () => {
     await dbUpdate({ ['seasons/' + act._key]: { ...S.seasons[act._key], ...summary(act), status:'closed', endDate: today() }, 'config/activeSeason': null });
-    confetti(); toast('🏆 ¡Temporada cerrada!');
+    confetti(); toast('🏆 ¡Temporada cerrada!'); setTimeout(() => ACT.seasonImg(act._key), 900);
   }, false);
 });
 
@@ -1524,6 +1676,9 @@ PAGES.ajustes = () => {
         <div class="fg"><label class="fl">Hora</label><input class="inp" type="time" id="cf-time" value="${esc(c.time)}"></div></div>
       <div class="grid2"><div class="fg"><label class="fl">Cuota (€)</label><input class="inp" type="text" inputmode="decimal" id="cf-cuota" value="${String(c.cuota).replace('.', ',')}"></div>
         <div class="fg"><label class="fl">Cada</label><select class="inp" id="cf-freq">${[[1,'mes'],[3,'trimestre'],[6,'semestre'],[12,'año']].map(([v,l]) => `<option value="${v}" ${c.freq===v?'selected':''}>${l}</option>`).join('')}</select></div></div>
+      <label class="fl">Multas por tarjeta (€) <span style="text-transform:none;letter-spacing:0;font-weight:600">· 0 = sin multa</span></label>
+      <div class="grid2"><div class="fg" style="display:flex;align-items:center;gap:8px"><span style="font-size:22px">🟨</span><input class="inp" type="text" inputmode="decimal" id="cf-my" value="${String(+S.config.multaAmarilla || 0).replace('.', ',')}"></div>
+        <div class="fg" style="display:flex;align-items:center;gap:8px"><span style="font-size:22px">🟥</span><input class="inp" type="text" inputmode="decimal" id="cf-mr" value="${String(+S.config.multaRoja || 0).replace('.', ',')}"></div></div>
       <label class="fl">Equipos (petos)</label>
       <div class="grid2"><div class="fg" style="display:flex;gap:6px"><input type="color" id="cf-ca" value="${esc(c.teamA.color)}" style="width:46px;height:46px;border:none;background:none;border-radius:10px"><input class="inp" id="cf-na" value="${esc(c.teamA.name)}"></div>
         <div class="fg" style="display:flex;gap:6px"><input type="color" id="cf-cb" value="${esc(c.teamB.color)}" style="width:46px;height:46px;border:none;background:none;border-radius:10px"><input class="inp" id="cf-nb" value="${esc(c.teamB.name)}"></div></div>
@@ -1546,6 +1701,7 @@ ACT.saveCfg = needAdmin(async () => {
   await update(ref(db, 'config'), {
     'peña': $('#cf-name').value.trim() || 'Peña Tercer Tiempo', cuota: parseFloat($('#cf-cuota').value.replace(',', '.')) || 20, frecuencia: +$('#cf-freq').value,
     matchDay: +$('#cf-day').value, matchTime: $('#cf-time').value || '21:00',
+    multaAmarilla: Math.max(0, parseFloat($('#cf-my').value.replace(',', '.')) || 0), multaRoja: Math.max(0, parseFloat($('#cf-mr').value.replace(',', '.')) || 0),
     teamA: { name: $('#cf-na').value.trim() || 'Morado', color: $('#cf-ca').value }, teamB: { name: $('#cf-nb').value.trim() || 'Amarillo', color: $('#cf-cb').value } });
   document.activeElement?.blur(); toast('✅ Ajustes guardados');
 });

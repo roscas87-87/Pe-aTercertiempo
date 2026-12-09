@@ -1013,6 +1013,7 @@ ACT.editPlayer = needAdmin(k => {
   const p = k ? (S.players[k] || {}) : {}; let photo = p.photo || null; const wasGuest = p.rol === 'invitado';
   const b = openSheet(k ? '✏️ Editar jugador' : '➕ Nuevo jugador', `
     <div class="photo" id="pe-photo">${photo ? `<img src="${esc(photo)}" alt="">` : '📸<small>Foto</small>'}</div>
+    <div class="center" style="margin:-6px 0 12px"><button type="button" class="btn ghost sm" id="pe-photo-del" style="${photo ? '' : 'display:none'}">🗑️ Quitar foto</button></div>
     <div class="fg"><label class="fl">Tipo</label><div class="seg" id="pe-rol">
       <button type="button" data-v="jugador" class="${!wasGuest?'on':''}">⚽ De la peña</button>
       <button type="button" data-v="invitado" class="${wasGuest?'on':''}">👤 Invitado</button></div>
@@ -1035,7 +1036,8 @@ ACT.editPlayer = needAdmin(k => {
     $('#pe-pay-g', b).style.display = g ? 'none' : ''; if ($('#pe-ros-g', b)) $('#pe-ros-g', b).style.display = g ? 'none' : '';
     $('#pe-rol-h', b).textContent = g ? 'Juega partidos y marca goles, pero no sale en la clasificación ni paga cuota.' : 'Sale en la clasificación y en las cuotas.'; };
   $('#pe-rol', b).addEventListener('click', () => setTimeout(rolUI)); rolUI();
-  $('#pe-photo', b).onclick = async () => { const ph = await pickPhoto(); if (ph){ photo = ph; $('#pe-photo', b).innerHTML = `<img src="${ph}" alt="">`; } };
+  $('#pe-photo', b).onclick = async () => { const ph = await pickPhoto(); if (ph){ photo = ph; $('#pe-photo', b).innerHTML = `<img src="${ph}" alt="">`; $('#pe-photo-del', b).style.display = ''; } };
+  $('#pe-photo-del', b).onclick = () => { photo = null; $('#pe-photo', b).innerHTML = '📸<small>Foto</small>'; $('#pe-photo-del', b).style.display = 'none'; toast('Foto quitada. Pulsa Guardar para confirmar'); };
   if (!k) setTimeout(() => $('#pe-name', b).focus(), 300);
   $('#pe-save', b).onclick = async () => {
     const name = $('#pe-name', b).value.trim().replace(/\s+/g, ' ');
@@ -1069,7 +1071,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/estadisticas"><span>📈</span><b>Estadísticas</b><small>Parejas, rivales y récords</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v12<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v13<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }

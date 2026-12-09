@@ -204,8 +204,11 @@ function career(k){
   return tot;
 }
 const rankSort = (a,b) => b.pts - a.pts || b.wins - a.wins || b.goals - a.goals || (a.name||'').localeCompare(b.name||'', 'es');
+// Plantilla de la temporada: si no tiene lista (temporadas antiguas) cuentan todos
+const inRoster = (s, k) => !s?.roster || !!s.roster[k];
+const rosterSize = s => s?.roster ? Object.keys(s.roster).filter(k => S.players[k]).length : players().length;
 function table(s = activeSeason()){
-  return players().map(p => ({...p, ...stats(p._key, s)})).filter(r => r.played > 0 || r.pts !== 0).sort(rankSort);
+  return players().map(p => ({...p, ...stats(p._key, s)})).filter(r => r.played > 0 || r.pts !== 0 || (s?.roster && s.roster[r._key])).sort(rankSort);
 }
 function streak(k, s = activeSeason()){ const f = stats(k, s).form; let n = 0; for (let i=f.length-1; i>=0 && f[i]==='V'; i--) n++; return n; }
 function summary(s){
@@ -493,7 +496,8 @@ const pickCap = keys => { const nonGk = keys.filter(k => S.players[k]?.pos !== '
 function builderView(){
   const b = UI.builder, c = cfg();
   if (!b.date) b.date = today();
-  const avail = players().filter(p => !p.lesionado && !p.sancionado), out = players().filter(p => p.lesionado || p.sancionado);
+  const act = activeSeason(), okP = players().filter(p => !p.lesionado && !p.sancionado), out = players().filter(p => p.lesionado || p.sancionado);
+  const avail = okP.filter(p => inRoster(act, p._key)), others = okP.filter(p => !inRoster(act, p._key));
   for (const k of [...b.sel]) if (!S.players[k]) b.sel.delete(k);
   let h = `<div class="card">
     <div class="fg"><label class="fl">Fecha</label><div style="display:flex;gap:8px">
@@ -524,15 +528,17 @@ function builderView(){
   h += `<div class="h2">Convocados <span class="mu small" style="font-family:var(--fb);letter-spacing:0">${b.sel.size} de ${avail.length}</span>
     <button class="more" data-act="bAll">${b.sel.size === avail.length ? 'Ninguno' : 'Todos'}</button></div>`;
   if (!avail.length) h += `<div class="empty"><div class="i">👥</div><p>Primero añade jugadores en la pestaña <b>Jugadores</b>.</p></div>`;
-  h += avail.map(p => { const on = b.sel.has(p._key);
+  const selRow = p => { const on = b.sel.has(p._key);
     return `<div class="selp ${on?'on':''}" data-act="bSel" data-arg="${esc(p._key)}"><div class="ck">${on?'✓':''}</div>${ava(p,34)}
-      <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${esc(p.name)}</div><div class="tiny mu">${POS_IC[p.pos]||''} ${esc(p.pos||'')} · ${stats(p._key).pts} pts</div></div></div>`; }).join('');
+      <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${esc(p.name)}</div><div class="tiny mu">${POS_IC[p.pos]||''} ${esc(p.pos||'')} · ${stats(p._key).pts} pts</div></div></div>`; };
+  h += avail.map(selRow).join('');
+  if (others.length) h += `<div class="h2" style="font-size:17px">Fuera de la temporada</div><p class="tiny mu" style="margin:-4px 0 8px">Si juegan, se meten solos en ${esc(act.name)} al guardar el partido.</p>` + others.map(selRow).join('');
   if (out.length) h += `<div class="alert red" style="margin-top:8px">🚫 <span>No disponibles: ${out.map(p => esc(p.name) + (p.lesionado ? ' 🤕' : ' 🟥')).join(', ')}</span></div>`;
   h += `<div style="position:sticky;bottom:calc(var(--nav) + 12px);margin-top:12px"><button class="btn primary full" data-act="bMake" ${b.sel.size < 2 ? 'disabled' : ''}>⚽ Hacer equipos (${b.sel.size})</button></div>`;
   return h;
 }
 ACT.bSel = k => { const s = UI.builder.sel; s.has(k) ? s.delete(k) : s.add(k); render(true); };
-ACT.bAll = () => { const b = UI.builder, av = players().filter(p => !p.lesionado && !p.sancionado);
+ACT.bAll = () => { const b = UI.builder, act = activeSeason(), av = players().filter(p => !p.lesionado && !p.sancionado && inRoster(act, p._key));
   b.sel = b.sel.size === av.length ? new Set() : new Set(av.map(p => p._key)); render(true); };
 ACT.bMethod = m => { UI.builder.method = m; if (UI.builder.built) ACT.bRedo(); else render(true); };
 ACT.bLastDay = () => { UI.builder.date = lastMatchDay(); render(true); };
@@ -680,6 +686,7 @@ function matchEditor(mode, m, key){
       const { startedAt, mvpVoting, mvpCandidates, matchRecord, matchKey, ...base } = m;
       const rec = { ...base, ...fields, savedAt: Date.now(), ...(act ? { seasonId: act._key } : {}) };
       const upd = { ['matches/' + k]: rec }; if (mode === 'finish') upd.activeMatch = null;
+      if (act?.roster) [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (!act.roster[p]) upd[`seasons/${act._key}/roster/${p}`] = true; });
       await dbUpdate(upd);
       if (mode === 'direct') resetBuilder();
       closeAllSheets(); UI.partidosTab = 'historial'; location.hash = '#/partidos'; render(true);
@@ -767,7 +774,7 @@ function playerList(){
   return list.map(p => { const st = stats(p._key), sk = streak(p._key);
     return `<div class="prow tap" data-act="profile" data-arg="${esc(p._key)}">${ava(p,44)}
       <div class="pi"><div class="pn">${p.num ? `<span class="num">${esc(p.num)}</span>` : ''}${esc(p.name)}${sk >= 2 ? ` <span class="tiny">🔥${sk}</span>` : ''}</div>
-        <div class="ps">${POS_IC[p.pos]||''} ${esc(p.pos||'')} · ${st.pts} pts · ⚽ ${st.goals}</div></div>
+        <div class="ps">${POS_IC[p.pos]||''} ${esc(p.pos||'')} · ${inRoster(activeSeason(), p._key) ? `${st.pts} pts · ⚽ ${st.goals}` : '<span style="opacity:.8">fuera de la temporada</span>'}</div></div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${p.lesionado ? '<span class="bdg warn">🤕 Lesión</span>' : p.sancionado ? '<span class="bdg no">🟥 Sanción</span>' : ''}${payBadge(p.pay)}</div></div>`; }).join('');
 }
 ACT.pfilter = f => { UI.playerFilter = f; render(true); };
@@ -823,6 +830,7 @@ ACT.editPlayer = needAdmin(k => {
       <button type="button" data-v="pendiente" class="badd ${!p.pay||p.pay==='pendiente'?'on':''}">❌ Pendiente</button></div></div>
     <label class="sw"><div><b class="small">🤕 Lesionado</b><div class="tiny mu">No sale al hacer equipos</div></div><input type="checkbox" id="pe-les" ${p.lesionado?'checked':''}><span class="tg"></span></label>
     <label class="sw"><div><b class="small">🟥 Sancionado</b><div class="tiny mu">No sale al hacer equipos</div></div><input type="checkbox" id="pe-san" ${p.sancionado?'checked':''}><span class="tg"></span></label>
+    ${activeSeason()?.roster ? `<label class="sw"><div><b class="small">🏁 Juega ${esc(activeSeason().name)}</b><div class="tiny mu">Sale en la clasificación de esta temporada</div></div><input type="checkbox" id="pe-ros" ${!k || inRoster(activeSeason(), k) ? 'checked' : ''}><span class="tg"></span></label>` : ''}
     <div class="sheet-foot"><div style="display:flex;gap:8px">${k ? `<button class="btn danger" id="pe-del">🗑️</button>` : ''}<button class="btn primary" style="flex:1" id="pe-save">💾 Guardar</button></div></div>`);
   $$('.seg', b).forEach(sg => sg.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; $$('button', sg).forEach(x => x.classList.toggle('on', x === t)); }));
   $('#pe-photo', b).onclick = async () => { const ph = await pickPhoto(); if (ph){ photo = ph; $('#pe-photo', b).innerHTML = `<img src="${ph}" alt="">`; } };
@@ -834,7 +842,10 @@ ACT.editPlayer = needAdmin(k => {
     const data = { name, num: parseInt($('#pe-num', b).value) || null, pos: $('#pe-pos .on', b)?.dataset.v || 'Centrocampista',
       phone: $('#pe-phone', b).value.trim() || null, bday: $('#pe-bday', b).value || null, pay: $('#pe-pay .on', b)?.dataset.v || 'pendiente',
       lesionado: $('#pe-les', b).checked, sancionado: $('#pe-san', b).checked, photo: photo || null };
-    if (k) await update(ref(db, 'players/' + k), data); else await push(ref(db, 'players'), { ...data, createdAt: Date.now() });
+    let key = k;
+    if (k) await update(ref(db, 'players/' + k), data); else { const r = push(ref(db, 'players'), { ...data, createdAt: Date.now() }); key = r.key; await r; }
+    const act = activeSeason(), ros = $('#pe-ros', b);
+    if (act?.roster && ros && ros.checked !== inRoster(act, key)) await set(ref(db, `seasons/${act._key}/roster/${key}`), ros.checked || null);
     closeAllSheets(); toast(k ? '✅ Jugador actualizado' : `✅ ${esc(name)} añadido`);
   };
   if (k) $('#pe-del', b).onclick = () => {
@@ -854,7 +865,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>📢</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v5<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v6<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Temporadas
 PAGES.temporadas = () => {
@@ -863,10 +874,11 @@ PAGES.temporadas = () => {
     const t = table(act), ms = matchesOf(act);
     h += `<div class="card goldish"><div style="display:flex;justify-content:space-between;align-items:center"><span class="bdg ok">● En curso</span><span class="tiny mu">Desde ${fDate(act.startDate)}</span></div>
       <div style="font-family:var(--fd);font-size:32px;margin:8px 0 2px">${esc(act.name)}</div>
-      <div class="mu small" style="margin-bottom:12px">${plural(ms.length,'jornada')}${act.initial && Object.keys(act.initial).length ? ' · empezó con puntos iniciales' : ''}</div>
+      <div class="mu small" style="margin-bottom:12px">${plural(ms.length,'jornada')} · ${plural(rosterSize(act),'jugador','jugadores')}${act.initial && Object.keys(act.initial).length ? ' · con puntos iniciales' : ''}</div>
       ${t.length ? miniTable(t.slice(0,5)) : '<div class="alert info">Aún no hay partidos. ¡Al próximo partido arranca!</div>'}
       <button class="btn ghost full" style="margin-top:10px" data-act="go" data-arg="clasificacion">📊 Clasificación completa</button>
-      ${IS_ADMIN ? `<div class="row2" style="margin-top:8px"><button class="btn ghost" data-act="seasonEdit">✏️ Puntos iniciales</button><button class="btn gold" data-act="seasonClose">🏁 Cerrar</button></div>` : ''}</div>`;
+      ${IS_ADMIN ? `<div class="row2" style="margin-top:8px"><button class="btn ghost" data-act="seasonRoster">👥 Jugadores</button><button class="btn ghost" data-act="seasonEdit">✏️ Puntos iniciales</button></div>
+        <button class="btn gold full" style="margin-top:8px" data-act="seasonClose">🏁 Cerrar temporada</button>` : ''}</div>`;
   } else {
     const legacy = matchesOf(null).length;
     h += IS_ADMIN ? `<div class="card center" style="padding:24px 16px"><div style="font-size:40px">🏁</div><div style="font-family:var(--fd);font-size:25px;margin:6px 0">No hay temporada en curso</div>
@@ -889,39 +901,74 @@ function miniTable(rows){
      <td>${p.played||0}</td><td>${p.wins||0}</td><td>${p.goals||0}</td><td class="pts">${p.pts||0}</td></tr>`).join('')}</tbody></table>`;
 }
 function defaultSeasonName(){ const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 7 ? `Temporada ${y}-${String(y+1).slice(2)}` : `Temporada ${y-1}-${String(y).slice(2)}`; }
-function initialTable(ini){
-  const ps = players().sort((a,b) => (ini[b._key]?.pts||0) - (ini[a._key]?.pts||0) || a.name.localeCompare(b.name,'es'));
+function initialTable(ini, keys){
+  const ps = players().filter(p => !keys || keys.has(p._key)).sort((a,b) => (ini[b._key]?.pts||0) - (ini[a._key]?.pts||0) || a.name.localeCompare(b.name,'es'));
   const inp = (k,f) => `<input class="ini-in" type="number" inputmode="numeric" data-k="${esc(k)}" data-f="${f}" value="${ini[k]?.[f] || ''}" placeholder="0">`;
   return ps.length ? `<div class="ini-t"><table class="lt"><thead><tr><th class="nm" style="padding-left:8px">Jugador</th><th>Pts</th><th>PJ</th><th>V</th><th>E</th><th>G</th></tr></thead><tbody>
     ${ps.map(p => `<tr style="cursor:default"><td class="nm" style="padding-left:8px"><div class="nmw">${ava(p,22)}<div class="nmt" style="max-width:80px">${esc(p.name)}</div></div></td>
       <td>${inp(p._key,'pts')}</td><td>${inp(p._key,'played')}</td><td>${inp(p._key,'wins')}</td><td>${inp(p._key,'draws')}</td><td>${inp(p._key,'goals')}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="alert info">Añade jugadores primero</div>';
 }
+async function quickAddPlayer(name){
+  name = (name || '').trim().replace(/\s+/g, ' '); if (!name) return null;
+  if (players().some(x => (x.name||'').toLowerCase() === name.toLowerCase())){ toast('⚠️ Ya hay un jugador con ese nombre'); return null; }
+  const r = push(ref(db, 'players'), { name, pos:'Centrocampista', pay:'pendiente', createdAt: Date.now() }); await r; return r.key;
+}
+function rosterPicker(root, sel, onChange){
+  const draw = () => {
+    root.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b class="small" data-r="count">${sel.size} de ${players().length} jugadores</b>
+        <button type="button" class="btn ghost sm" data-r="all">Todos / ninguno</button></div>
+      <div style="max-height:36vh;overflow:auto;margin:0 -2px;padding:0 2px">${players().map(p => { const on = sel.has(p._key);
+        return `<div class="selp ${on?'on':''}" data-r="t" data-k="${esc(p._key)}"><div class="ck">${on?'✓':''}</div>${ava(p,30)}
+          <div style="flex:1;min-width:0"><b style="font-size:14px">${esc(p.name)}</b><div class="tiny mu">${POS_IC[p.pos]||''} ${esc(p.pos||'')}${p.lesionado?' · 🤕 lesionado':''}</div></div></div>`; }).join('')
+        || '<div class="mu small center" style="padding:12px">Todavía no hay jugadores. Añádelos aquí abajo 👇</div>'}</div>
+      <div style="display:flex;gap:8px;margin-top:10px"><input class="inp" data-r="name" placeholder="Nombre de un jugador nuevo" autocomplete="off" style="flex:1"><button type="button" class="btn primary" data-r="add">➕</button></div>`;
+  };
+  root.addEventListener('click', async e => {
+    const t = e.target.closest('[data-r]'); if (!t) return; const r = t.dataset.r;
+    if (r === 't'){ const k = t.dataset.k, on = !sel.has(k); on ? sel.add(k) : sel.delete(k);
+      t.classList.toggle('on', on); $('.ck', t).textContent = on ? '✓' : ''; $('[data-r=count]', root).textContent = `${sel.size} de ${players().length} jugadores`; onChange?.(); }
+    if (r === 'all'){ if (sel.size === players().length) sel.clear(); else players().forEach(p => sel.add(p._key)); draw(); onChange?.(); }
+    if (r === 'add'){ const inp = $('[data-r=name]', root), k = await quickAddPlayer(inp.value);
+      if (k){ sel.add(k); toast(`✅ ${esc(S.players[k]?.name || 'Jugador')} añadido`); draw(); onChange?.(); setTimeout(() => $('[data-r=name]', root)?.focus(), 50); } }
+  });
+  root.addEventListener('keydown', e => { if (e.target.dataset?.r === 'name' && e.key === 'Enter'){ e.preventDefault(); $('[data-r=add]', root).click(); } });
+  draw();
+}
 const readInitial = root => { const ini = {}; $$('.ini-in', root).forEach(i => { const v = parseInt(i.value) || 0; if (v) (ini[i.dataset.k] ??= {})[i.dataset.f] = v; }); return ini; };
 ACT.seasonNew = needAdmin(() => {
   if (activeSeason()){ toast('⚠️ Ya hay una temporada en curso'); return; }
   const legacy = matchesOf(null); let mode = 'zero';
+  const sel = new Set(players().map(p => p._key));
   const b = openSheet('🆕 Nueva temporada', `
     <div class="grid2"><div class="fg"><label class="fl">Nombre</label><input class="inp" id="sn-name" value="${esc(defaultSeasonName())}"></div>
       <div class="fg"><label class="fl">Empieza</label><input class="inp" type="date" id="sn-start" value="${today()}"></div></div>
-    <label class="fl">¿Cómo empieza?</label>
+    <label class="fl">1 · ¿Quién juega esta temporada?</label>
+    <div id="sn-players" style="margin-bottom:16px"></div>
+    <label class="fl">2 · ¿Cómo empieza?</label>
     <div id="sn-modes">
-      <button class="opt on" data-m="zero"><b>🆕 Desde cero</b><span>Todos los jugadores con 0 puntos</span></button>
+      <button class="opt on" data-m="zero"><b>🆕 Desde cero</b><span>Todos con 0 puntos</span></button>
       <button class="opt" data-m="manual"><b>✍️ Ya está empezada</b><span>Escribo los puntos que lleva cada uno</span></button>
       ${legacy.length ? `<button class="opt" data-m="legacy"><b>📋 Con los partidos ya guardados</b><span>Se meten en esta temporada los ${legacy.length} partidos que hay</span></button>` : ''}
     </div>
     <div id="sn-ini" style="display:none"><p class="mu small" style="margin:6px 0 8px">Pon lo que lleva cada jugador hasta hoy. Los partidos nuevos se sumarán solos.</p><div id="sn-ini-t"></div></div>
     <div class="sheet-foot"><button class="btn primary full" id="sn-go">🚀 Empezar temporada</button></div>`);
+  let iniCache = null;
+  const drawIni = () => {
+    if (mode !== 'manual') return;
+    if (!iniCache){ iniCache = {}; players().forEach(p => { const st = stats(p._key, null); if (st.played || st.pts) iniCache[p._key] = { pts:st.pts, played:st.played, wins:st.wins, draws:st.draws, goals:st.goals }; }); }
+    else Object.assign(iniCache, readInitial(b));  // conserva lo ya escrito
+    $('#sn-ini-t', b).innerHTML = initialTable(iniCache, sel);
+  };
+  rosterPicker($('#sn-players', b), sel, drawIni);
   $('#sn-modes', b).onclick = e => { const o = e.target.closest('[data-m]'); if (!o) return; mode = o.dataset.m;
     $$('.opt', b).forEach(x => x.classList.toggle('on', x === o));
-    $('#sn-ini', b).style.display = mode === 'manual' ? '' : 'none';
-    if (mode === 'manual' && !$('#sn-ini-t', b).innerHTML){ const ini = {};
-      players().forEach(p => { const st = stats(p._key, null); if (st.played || st.pts) ini[p._key] = { pts:st.pts, played:st.played, wins:st.wins, draws:st.draws, goals:st.goals }; });
-      $('#sn-ini-t', b).innerHTML = initialTable(ini); } };
+    $('#sn-ini', b).style.display = mode === 'manual' ? '' : 'none'; drawIni(); };
   $('#sn-go', b).onclick = async () => {
+    if (!sel.size){ toast('⚠️ Elige al menos un jugador'); return; }
     const name = $('#sn-name', b).value.trim() || defaultSeasonName(), startDate = $('#sn-start', b).value || today();
     const id = newKey('seasons'), upd = {};
-    if (mode === 'legacy') legacy.forEach(m => upd[`matches/${m._key}/seasonId`] = id);
+    if (mode === 'legacy') legacy.forEach(m => { upd[`matches/${m._key}/seasonId`] = id; [...(m.teamA?.players||[]), ...(m.teamB?.players||[])].forEach(k => S.players[k] && sel.add(k)); });
     else {
       if (legacy.length){ // los partidos sueltos se archivan para no perderlos ni contarlos dos veces
         const aid = newKey('seasons');
@@ -930,16 +977,34 @@ ACT.seasonNew = needAdmin(() => {
       }
       players().forEach(p => { if (p.bonusPoints) upd[`players/${p._key}/bonusPoints`] = null; });
     }
-    upd['seasons/' + id] = { name, startDate, status:'active', initial: mode === 'manual' ? readInitial(b) : {}, createdAt: Date.now() };
+    const initial = mode === 'manual' ? Object.fromEntries(Object.entries(readInitial(b)).filter(([k]) => sel.has(k))) : {};
+    upd['seasons/' + id] = { name, startDate, status:'active', roster: Object.fromEntries([...sel].map(k => [k, true])), initial, createdAt: Date.now() };
     upd['config/activeSeason'] = id;
-    await dbUpdate(upd); closeAllSheets(); confetti(); toast(`🏁 ¡${esc(name)} en marcha!`);
+    await dbUpdate(upd); closeAllSheets(); confetti(); toast(`🏁 ¡${esc(name)} en marcha con ${sel.size} jugadores!`);
+  };
+});
+// Plantilla de la temporada en curso: meter o sacar jugadores
+ACT.seasonRoster = needAdmin(() => {
+  const act = activeSeason(); if (!act) return;
+  const sel = new Set(players().filter(p => inRoster(act, p._key)).map(p => p._key)), before = new Set(sel);
+  const b = openSheet('👥 Jugadores de la temporada', `<p class="mu small" style="margin-bottom:12px">Marca quién juega ${esc(act.name)}. Si llega alguien nuevo, escribe su nombre abajo y pulsa ➕.</p>
+    <div id="sr-p"></div>
+    <div class="sheet-foot"><button class="btn primary full" id="sr-save">💾 Guardar</button></div>`);
+  rosterPicker($('#sr-p', b), sel);
+  $('#sr-save', b).onclick = async () => {
+    await set(ref(db, `seasons/${act._key}/roster`), Object.fromEntries([...sel].map(k => [k, true])));
+    closeAllSheets();
+    const added = [...sel].filter(k => !before.has(k)).length;
+    toast(added ? `✅ ${plural(added,'jugador añadido','jugadores añadidos')}. Si ya llevaban puntos, ponlos en “Puntos iniciales”` : '✅ Jugadores guardados', 4000);
   };
 });
 ACT.seasonEdit = needAdmin(() => {
   const act = activeSeason(); if (!act) return;
   const b = openSheet('✏️ Puntos iniciales', `<p class="mu small" style="margin-bottom:10px">Lo que llevaba cada jugador al empezar ${esc(act.name)}. Los partidos jugados se suman aparte.</p>
-    ${initialTable(act.initial || {})}<div class="sheet-foot"><button class="btn primary full" id="si-save">💾 Guardar</button></div>`);
-  $('#si-save', b).onclick = async () => { await set(ref(db, `seasons/${act._key}/initial`), readInitial(b)); closeAllSheets(); toast('✅ Puntos guardados'); };
+    ${initialTable(act.initial || {}, act.roster ? new Set(Object.keys(act.roster)) : null)}<div class="sheet-foot"><button class="btn primary full" id="si-save">💾 Guardar</button></div>`);
+  $('#si-save', b).onclick = async () => { // conserva los puntos de quien no aparece en la lista
+    const keep = Object.fromEntries(Object.entries(act.initial || {}).filter(([k]) => !$(`.ini-in[data-k="${CSS.escape(k)}"]`, b)));
+    await set(ref(db, `seasons/${act._key}/initial`), { ...keep, ...readInitial(b) }); closeAllSheets(); toast('✅ Puntos guardados'); };
 });
 ACT.seasonClose = needAdmin(() => {
   const act = activeSeason(); if (!act) return;

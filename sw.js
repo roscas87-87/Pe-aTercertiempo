@@ -1,103 +1,27 @@
-// ── PEÑA 3 TIEMPO - Service Worker ─────────────────────────────
-const CACHE_NAME = 'pena3tiempo-v3';
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/logo.jpg',
-  '/favicon.png',
-  '/icon-192.png',
-  '/manifest.webmanifest',
-];
+// ── PEÑA TERCER TIEMPO · Service Worker ─────────────────────────
+// Red primero (datos siempre frescos) y copia en caché para abrir sin conexión.
+const CACHE = 'pena3t-v5';
+const ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/logo.jpg', '/favicon.png', '/icon-192.png', '/manifest.webmanifest'];
 
-// ── INSTALL ─────────────────────────────────────────────────────
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(STATIC_ASSETS);
-    }).then(() => self.skipWaiting())
-  );
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
-
-// ── ACTIVATE ────────────────────────────────────────────────────
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys
-        .filter(key => key !== CACHE_NAME)
-        .map(key => caches.delete(key))
-      )
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
-
-// ── FETCH - Network first, cache fallback ───────────────────────
-self.addEventListener('fetch', event => {
-  // Only handle GET requests
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  // Solo cacheamos lo nuestro y las fuentes; Firebase siempre va por red
-  const isOwn = url.origin === self.location.origin;
-  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (!isOwn && !isFont) return;
-
-  event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        // Cache successful responses
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-        }
-        return response;
-      })
-      .catch(() => {
-        // Offline fallback
-        return caches.match(event.request).then(cached => {
-          if (cached) return cached;
-          if (event.request.mode === 'navigate') return caches.match('/index.html');
-          return Response.error();
-        });
-      })
-  );
-});
-
-// ── PUSH NOTIFICATIONS ──────────────────────────────────────────
-self.addEventListener('push', event => {
-  let data = { title: '⚽ Peña 3 Tiempo', body: 'Tienes una notificación' };
-  try {
-    if (event.data) data = { ...data, ...event.data.json() };
-  } catch(e) {
-    if (event.data) data.body = event.data.text();
-  }
-
-  event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body:    data.body,
-      icon:    data.icon    || '/icon-192.png',
-      badge:   data.badge   || '/favicon.png',
-      vibrate: data.vibrate || [200, 100, 200],
-      tag:     data.tag     || 'pena-notif',
-      data:    { url: data.url || '/' },
-      actions: data.actions || [],
-    })
-  );
-});
-
-// ── NOTIFICATION CLICK ──────────────────────────────────────────
-self.addEventListener('notificationclick', event => {
-  event.notification.close();
-  const url = event.notification.data?.url || '/';
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then(clientList => {
-        // Focus existing window if open
-        for (const client of clientList) {
-          if (client.url.includes(self.location.origin) && 'focus' in client) {
-            return client.focus();
-          }
-        }
-        // Open new window
-        if (clients.openWindow) return clients.openWindow(url);
-      })
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  const own = url.origin === self.location.origin;
+  const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  const sdk = url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/');
+  if (!own && !font && !sdk) return; // la base de datos de Firebase va siempre directa
+  e.respondWith(
+    fetch(e.request).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+      return res;
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r =>
+      r || (e.request.mode === 'navigate' ? caches.match('/index.html') : Response.error())))
   );
 });

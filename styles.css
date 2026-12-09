@@ -476,3 +476,9 @@ details.dt2[open] summary::before{content:'▾ '}
 .gal-full img{max-width:100%;max-height:100%;border-radius:10px}
 @keyframes fadeIn{from{opacity:0}}
 .wrap-hd{text-align:center;margin:-10px 0 14px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.ed-lu{margin:4px 0 6px;border:1px solid var(--b2);border-radius:14px;background:var(--s);padding:10px 12px}
+.ed-lu summary{font-size:13px;font-weight:800;cursor:pointer;list-style:none}
+.ed-lu summary::-webkit-details-marker{display:none}
+.ed-lu summary::after{content:'▾';float:right;color:var(--mu)}
+.ed-lu[open] summary::after{content:'▴'}
+.ed-lu .trow button{width:26px;height:26px;border-radius:8px;border:1px solid var(--b2);background:var(--s2);color:var(--tx);font-size:12px;cursor:pointer;flex:none}

@@ -41,6 +41,7 @@ const players = () => everyone().filter(p => p.rol !== 'invitado');   // jugador
 const person = k => S.players[k] || S.guests[k] || {};
 const isGuest = k => S.players[k] ? S.players[k].rol === 'invitado' : !!S.guests[k];
 const pName = k => person(k).name || '—';
+const inv = k => isGuest(k) ? '<span style="display:inline-block;font-size:8.5px;font-weight:800;letter-spacing:.4px;color:var(--mu);border:1px solid var(--b2);border-radius:5px;padding:0 4px;margin-left:4px;vertical-align:middle;line-height:14px;font-family:var(--fb)">INV.</span>' : '';
 const guestTag = k => isGuest(k) ? ' <span class="bdg mu" style="padding:1px 6px;font-size:9px">Inv.</span>' : '';
 const guests = () => everyone().filter(p => p.rol === 'invitado').sort((a,b) => (b.lastPlayed||'').localeCompare(a.lastPlayed||'') || (a.name||'').localeCompare(b.name||'', 'es'));
 const ymd = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -214,7 +215,8 @@ const rankSort = (a,b) => b.pts - a.pts || b.wins - a.wins || b.goals - a.goals 
 const inRoster = (s, k) => !s?.roster || !!s.roster[k];
 const rosterSize = s => s?.roster ? Object.keys(s.roster).filter(k => S.players[k]).length : players().length;
 function table(s = activeSeason()){
-  return players().map(p => ({...p, ...stats(p._key, s)})).filter(r => r.played > 0 || r.pts !== 0 || (s?.roster && s.roster[r._key])).sort(rankSort);
+  // Los invitados también salen (con la etiqueta "inv."), pero solo si han jugado o tienen puntos
+  return everyone().map(p => ({...p, ...stats(p._key, s)})).filter(r => r.played > 0 || r.pts !== 0 || (r.rol !== 'invitado' && s?.roster && s.roster[r._key])).sort(rankSort);
 }
 function streak(k, s = activeSeason()){ const f = stats(k, s).form; let n = 0; for (let i=f.length-1; i>=0 && f[i]==='V'; i--) n++; return n; }
 function summary(s){
@@ -371,7 +373,7 @@ PAGES.inicio = () => {
   if (t.length) h += `<div class="h2">${act ? esc(act.name) : 'Clasificación'}<button class="more" data-act="go" data-arg="clasificacion">Ver tabla →</button></div>
     <div class="card" style="padding:4px 10px">${t.map((p,i) => `<div class="trow" data-act="profile" data-arg="${esc(p._key)}" style="cursor:pointer;padding:8px 2px">
       <b style="font-family:var(--fd);font-size:19px;width:20px;color:${['var(--gold)','#dcdce1','#d58a45'][i]||'var(--mu)'}">${i+1}</b>${ava(p,30)}
-      <span class="nm">${esc(p.name)}</span>${fdots(p.form)}<b style="font-family:var(--fd);font-size:22px;color:var(--gold);margin-left:8px">${p.pts}</b></div>`).join('')}</div>`;
+      <span class="nm">${esc(p.name)}${inv(p._key)}</span>${fdots(p.form)}<b style="font-family:var(--fd);font-size:22px;color:var(--gold);margin-left:8px">${p.pts}</b></div>`).join('')}</div>`;
   else if (IS_ADMIN && !act) h += `<div class="alert info tap" data-act="go" data-arg="temporadas">🏁 <span>No hay temporada en curso. <b>Créala aquí</b> para llevar la clasificación.</span></div>`;
 
   if (IS_ADMIN && backupOld() && (players().length || allMatches().length)) h += `<div class="alert red tap" data-act="go" data-arg="ajustes">💾 <span>${S.config.lastBackup ? `Tu última copia de seguridad es del ${fDate(S.config.lastBackup)}.` : 'Aún no has hecho ninguna copia de seguridad.'} <b>Haz una ahora →</b></span></div>`;
@@ -476,7 +478,7 @@ function resultText(m){
   return `⚽ *${c.name}*${j ? ` — Jornada ${j}` : ''}\n📅 ${fDay(m.date)}\n\n`
     + `*${A.name} ${m.scoreA ?? 0} - ${m.scoreB ?? 0} ${B.name}*\n`
     + (g ? `\n⚽ ${g}` : '') + (m.mvp ? `\n⭐ MVP: ${pName(m.mvp)}` : '')
-    + (t.length ? `\n\n🏆 *Clasificación*\n` + t.map((p,i) => `${['🥇','🥈','🥉'][i] || (i+1)+'.'} ${p.name} — ${p.pts} pts`).join('\n') : '')
+    + (t.length ? `\n\n🏆 *Clasificación*\n` + t.map((p,i) => `${['🥇','🥈','🥉'][i] || (i+1)+'.'} ${p.name}${isGuest(p._key) ? ' (inv.)' : ''} — ${p.pts} pts`).join('\n') : '')
     + `\n\n👉 ${location.origin}`;
 }
 ACT.shareResult = k => wa(resultText({...S.matches[k], _key:k}));
@@ -623,7 +625,7 @@ function builderView(){
   h += avail.map(selRow).join('');
   if (others.length) h += `<div class="h2" style="font-size:17px">Fuera de la temporada</div><p class="tiny mu" style="margin:-4px 0 8px">Si juegan, se meten solos en ${esc(act.name)} al guardar el partido.</p>` + others.map(selRow).join('');
   const gs = guests();
-  h += `<div class="h2" style="font-size:17px">Invitados</div><p class="tiny mu" style="margin:-4px 0 8px">Juegan y marcan, pero no salen en la clasificación. Se quedan guardados para otro día.</p>`
+  h += `<div class="h2" style="font-size:17px">Invitados</div><p class="tiny mu" style="margin:-4px 0 8px">Salen en la clasificación marcados como “inv.”, pero no pagan cuota. Se quedan guardados para otro día.</p>`
     + gs.filter(g => !g.lesionado && !g.sancionado).map(g => { const on = b.sel.has(g._key), n = career(g._key).played;
       return `<div class="selp ${on?'on':''}" data-act="bSel" data-arg="${esc(g._key)}"><div class="ck">${on?'✓':''}</div>${ava(g,34)}
         <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${esc(g.name)} <span class="bdg mu" style="padding:1px 6px;font-size:9px">Invitado</span></div><div class="tiny mu">${n ? plural(n,'partido jugado','partidos jugados') : 'Aún no ha jugado'}</div></div></div>`; }).join('')
@@ -873,11 +875,11 @@ PAGES.clasificacion = () => {
   if (!t.length) return h + `<div class="empty"><div class="i">🏁</div><p>Aún no hay partidos ${s ? 'en ' + esc(s.name) : ''}.</p></div>`;
   if (UI.rankTab === 'puntos'){
     const pod = (p, n) => p ? `<div class="pod pod-${n}" data-act="profile" data-arg="${esc(p._key)}">${n===1?'<div class="crown">👑</div>':''}${ava(p, n===1?64:48)}
-      <div class="pod-n">${esc(p.name)}</div><div class="pod-p">${p.pts}<small>pts</small></div><div class="pod-b">${n}</div></div>` : '<div class="pod"></div>';
+      <div class="pod-n">${esc(p.name)}${inv(p._key)}</div><div class="pod-p">${p.pts}<small>pts</small></div><div class="pod-b">${n}</div></div>` : '<div class="pod"></div>';
     h += `<div class="podium">${pod(t[1],2)}${pod(t[0],1)}${pod(t[2],3)}</div>
       <div class="card" style="padding:4px 6px"><table class="lt"><thead><tr><th>#</th><th class="nm">Jugador</th><th>PJ</th><th>V</th><th>E</th><th>D</th><th>G</th><th>Pts</th></tr></thead><tbody>
       ${t.map((p,i) => `<tr class="z${i+1}" data-act="profile" data-arg="${esc(p._key)}"><td class="pos">${i+1}</td>
-        <td class="nm"><div class="nmw">${ava(p,28)}<div><div class="nmt">${esc(p.name)}</div>${fdots(p.form)}</div></div></td>
+        <td class="nm"><div class="nmw">${ava(p,28)}<div style="min-width:0"><div style="display:flex;align-items:center"><div class="nmt">${esc(p.name)}</div>${inv(p._key)}</div>${fdots(p.form)}</div></div></td>
         <td>${p.played}</td><td>${p.wins}</td><td>${p.draws}</td><td>${p.losses}</td><td>${p.goals}</td><td class="pts">${p.pts}</td></tr>`).join('')}
       </tbody></table></div>
       <div class="mu tiny center" style="margin:-4px 0 12px">Victoria 3 · Empate 1 · Derrota 0 · <span class="fdot V" style="display:inline-block"></span><span class="fdot E" style="display:inline-block;margin:0 2px"></span><span class="fdot D" style="display:inline-block"></span> últimos 5</div>`;
@@ -885,7 +887,7 @@ PAGES.clasificacion = () => {
     const f = { goles:['goals','goles','⚽'], asist:['assists','asist.','🅰️'], mvp:['mvp','MVPs','⭐'] }[UI.rankTab];
     const list = [...t].filter(p => p[f[0]] > 0).sort((a,b) => b[f[0]] - a[f[0]] || a.played - b.played);
     h += list.length ? list.map((p,i) => `<div class="rk" data-act="profile" data-arg="${esc(p._key)}"><span class="p" style="${i<3?'color:var(--gold)':''}">${i+1}</span>${ava(p,36)}
-      <div style="flex:1;min-width:0"><b>${esc(p.name)}</b><div class="tiny mu">${p.played} partidos${f[0]==='goals'&&p.played?` · ${(p.goals/p.played).toFixed(1)} por partido`:''}</div></div>
+      <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${inv(p._key)}<div class="tiny mu">${p.played} partidos${f[0]==='goals'&&p.played?` · ${(p.goals/p.played).toFixed(1)} por partido`:''}</div></div>
       <div class="center"><div class="v">${p[f[0]]}</div><div class="tiny mu">${f[2]} ${f[1]}</div></div></div>`).join('')
       : `<div class="empty"><div class="i">${f[2]}</div><p>Todavía nadie en esta lista</p></div>`;
   }
@@ -898,7 +900,7 @@ ACT.shareTable = () => {
   const s = UI.rankSeason === '-' ? null : UI.rankSeason ? seasonObj(UI.rankSeason) : activeSeason();
   const t = table(s);
   wa(`🏆 *${cfg().name}* — ${s ? s.name : 'Clasificación'}\nJornada ${matchesOf(s).length}\n\n`
-    + t.map((p,i) => `${['🥇','🥈','🥉'][i] || (i+1)+'.'} ${p.name} — *${p.pts}* pts (${p.played} PJ)`).join('\n') + `\n\n👉 ${location.origin}/#/clasificacion`);
+    + t.map((p,i) => `${['🥇','🥈','🥉'][i] || (i+1)+'.'} ${p.name}${isGuest(p._key) ? ' (inv.)' : ''} — *${p.pts}* pts (${p.played} PJ)`).join('\n') + `\n\n👉 ${location.origin}/#/clasificacion`);
 };
 document.addEventListener('change', e => {
   const t = e.target.closest('[data-change]'); if (!t) return;
@@ -951,7 +953,7 @@ ACT.profile = k => {
     <div class="center" style="margin-top:-18px"><div style="display:flex;justify-content:center">${ava(p, 96)}</div>
       <div style="font-family:var(--fd);font-size:32px;letter-spacing:1px;margin-top:10px">${p.num ? `<span class="gold">${esc(p.num)}</span> ` : ''}${esc(p.name)}</div>
       <div class="mu small">${POS_IC[p.pos]||''} ${esc(p.pos||'')}${p.bday ? ` · 🎂 ${fDate(p.bday,{day:'numeric',month:'long'})}` : ''}</div>
-      <div style="display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap">${p.rol === 'invitado' ? '<span class="bdg mu">👤 Invitado · no puntúa en la clasificación</span>' : payBadge(p.pay)}${p.lesionado?'<span class="bdg warn">🤕 Lesionado</span>':''}${p.sancionado?'<span class="bdg no">🟥 Sancionado</span>':''}${sk>=2?`<span class="bdg warn">🔥 ${sk} victorias seguidas</span>`:''}</div>
+      <div style="display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap">${p.rol === 'invitado' ? '<span class="bdg mu">👤 Invitado</span>' : payBadge(p.pay)}${p.lesionado?'<span class="bdg warn">🤕 Lesionado</span>':''}${p.sancionado?'<span class="bdg no">🟥 Sancionado</span>':''}${sk>=2?`<span class="bdg warn">🔥 ${sk} victorias seguidas</span>`:''}</div>
     </div>
     <div class="h2">${act ? esc(act.name) : 'Temporada'}</div>
     <div class="grid3">
@@ -984,7 +986,7 @@ ACT.profile = k => {
       <div><b style="font-family:var(--fd);font-size:24px">${car.mvp}</b><div class="tiny mu">MVP</div></div></div>
     <div class="h2">Logros</div><div class="badges">${BADGES.map(x => `<div class="bitem ${x.t(car)?'':'off'}"><div>${x.i}</div>${x.n}</div>`).join('')}</div>
     ${IS_ADMIN ? `<div class="stack" style="margin-top:18px"><button class="btn primary full" data-act="editPlayer" data-arg="${esc(k)}">✏️ Editar jugador</button>
-      ${act && p.rol !== 'invitado' ? `<button class="btn ghost full" data-act="adjustPts" data-arg="${esc(k)}">🎯 Ponerle puntos a mano en ${esc(act.name)}</button>` : ''}
+      ${act ? `<button class="btn ghost full" data-act="adjustPts" data-arg="${esc(k)}">🎯 Ponerle puntos a mano en ${esc(act.name)}</button>` : ''}
       ${p.phone && p.pay !== 'pagado' && p.rol !== 'invitado' ? `<button class="btn wa full" data-act="remind" data-arg="${esc(k)}">📲 Recordarle la cuota</button>` : ''}</div>` : ''}`);
   b.parentElement.querySelector('.sheet-t').remove();
 };
@@ -1002,7 +1004,7 @@ ACT.adjustPts = needAdmin(k => {
   $('#aj-save', b).onclick = async () => {
     const o = {}; $$('[data-f]', b).forEach(i => { const v = parseInt(i.value) || 0; if (v) o[i.dataset.f] = v; });
     const upd = { [`seasons/${act._key}/initial/${k}`]: Object.keys(o).length ? o : null };
-    if (act.roster && !act.roster[k]) upd[`seasons/${act._key}/roster/${k}`] = true;
+    if (act.roster && !act.roster[k] && !isGuest(k)) upd[`seasons/${act._key}/roster/${k}`] = true;
     await dbUpdate(upd); closeAllSheets(); toast(`✅ Puntos de ${esc(p.name)} guardados`);
   };
 });
@@ -1034,7 +1036,7 @@ ACT.editPlayer = needAdmin(k => {
   $$('.seg', b).forEach(sg => sg.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; $$('button', sg).forEach(x => x.classList.toggle('on', x === t)); }));
   const rolUI = () => { const g = $('#pe-rol .on', b)?.dataset.v === 'invitado';
     $('#pe-pay-g', b).style.display = g ? 'none' : ''; if ($('#pe-ros-g', b)) $('#pe-ros-g', b).style.display = g ? 'none' : '';
-    $('#pe-rol-h', b).textContent = g ? 'Juega partidos y marca goles, pero no sale en la clasificación ni paga cuota.' : 'Sale en la clasificación y en las cuotas.'; };
+    $('#pe-rol-h', b).textContent = g ? 'Sale en la clasificación marcado como invitado, pero no paga cuota.' : 'Sale en la clasificación y en las cuotas.'; };
   $('#pe-rol', b).addEventListener('click', () => setTimeout(rolUI)); rolUI();
   $('#pe-photo', b).onclick = async () => { const ph = await pickPhoto(); if (ph){ photo = ph; $('#pe-photo', b).innerHTML = `<img src="${ph}" alt="">`; $('#pe-photo-del', b).style.display = ''; } };
   $('#pe-photo-del', b).onclick = () => { photo = null; $('#pe-photo', b).innerHTML = '📸<small>Foto</small>'; $('#pe-photo-del', b).style.display = 'none'; toast('Foto quitada. Pulsa Guardar para confirmar'); };
@@ -1071,7 +1073,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/estadisticas"><span>📈</span><b>Estadísticas</b><small>Parejas, rivales y récords</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v13<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v14<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -1187,7 +1189,7 @@ PAGES.temporadas = () => {
 };
 function miniTable(rows){
   return `<table class="lt"><thead><tr><th>#</th><th class="nm">Jugador</th><th>PJ</th><th>V</th><th>G</th><th>Pts</th></tr></thead><tbody>${rows.map((p,i) =>
-    `<tr class="z${i+1}" ${S.players[p._key] ? `data-act="profile" data-arg="${esc(p._key)}"` : ''}><td class="pos">${i+1}</td><td class="nm"><div class="nmw">${ava(p,24)}<div class="nmt">${esc(p.name)}</div></div></td>
+    `<tr class="z${i+1}" ${S.players[p._key] ? `data-act="profile" data-arg="${esc(p._key)}"` : ''}><td class="pos">${i+1}</td><td class="nm"><div class="nmw">${ava(p,24)}<div class="nmt">${esc(p.name)}</div>${inv(p._key)}</div></td>
      <td>${p.played||0}</td><td>${p.wins||0}</td><td>${p.goals||0}</td><td class="pts">${p.pts||0}</td></tr>`).join('')}</tbody></table>`;
 }
 function defaultSeasonName(){ const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 7 ? `Temporada ${y}-${String(y+1).slice(2)}` : `Temporada ${y-1}-${String(y).slice(2)}`; }
@@ -1487,7 +1489,7 @@ PAGES.muro = () => {
   const top = (f, dir=1, filter=() => true) => [...t].filter(filter).sort((a,b) => dir*(b[f]-a[f]) || b.played - a.played)[0];
   const rate = p => p.played ? p.pts / p.played : 0;
   const card = (cls, e, title, p, val, desc) => p ? `<div class="wall ${cls}" data-act="profile" data-arg="${esc(p._key)}" style="cursor:pointer"><div class="e">${e}</div>
-    <div style="flex:1;min-width:0"><div class="t">${title}</div><div class="n">${esc(p.name)}</div><div class="d">${desc}</div></div>${ava(p,38)}${val !== '' ? `<div class="s">${val}</div>` : ''}</div>` : '';
+    <div style="flex:1;min-width:0"><div class="t">${title}</div><div class="n">${esc(p.name)}${inv(p._key)}</div><div class="d">${desc}</div></div>${ava(p,38)}${val !== '' ? `<div class="s">${val}</div>` : ''}</div>` : '';
   const g = top('goals'), mv = top('mvp'), as = top('assists'), pl = top('played');
   const best = [...t].filter(p => p.played >= 3).sort((a,b) => rate(b) - rate(a))[0];
   const sk = [...t].map(p => ({...p, sk: streak(p._key, act)})).sort((a,b) => b.sk - a.sk)[0];

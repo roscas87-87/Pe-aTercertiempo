@@ -18,7 +18,7 @@ const db = getDatabase(initializeApp({
 }));
 
 // ── ESTADO ──────────────────────────────────────────────────────
-const S = { config:{}, players:{}, matches:{}, activeMatch:null, seasons:{}, events:{}, news:{}, caja:{} };
+const S = { config:{}, players:{}, guests:{}, matches:{}, activeMatch:null, seasons:{}, events:{}, news:{}, caja:{} };
 const loaded = new Set();
 let IS_ADMIN = false;
 const UI = {
@@ -36,7 +36,12 @@ const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr = o => o ? Object.entries(o).map(([k,v]) => ({...v, _key:k})) : [];
 const players = () => arr(S.players).sort((a,b) => (a.name||'').localeCompare(b.name||'', 'es'));
-const pName = k => S.players[k]?.name || '—';
+// Invitados: gente que viene a jugar algún día sin ser de la peña. Juegan y marcan, pero no entran en la clasificación.
+const person = k => S.players[k] || S.guests[k] || {};
+const isGuest = k => !S.players[k] && !!S.guests[k];
+const pName = k => person(k).name || '—';
+const guestTag = k => isGuest(k) ? ' <span class="bdg mu" style="padding:1px 6px;font-size:9px">Inv.</span>' : '';
+const guests = () => arr(S.guests).sort((a,b) => (b.lastPlayed||'').localeCompare(a.lastPlayed||'') || (a.name||'').localeCompare(b.name||'', 'es'));
 const ymd = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today = () => ymd(new Date());
 const dt = s => new Date((s||today())+'T12:00:00');
@@ -230,7 +235,7 @@ const BADGES = [
 // ════════════════════════════════════════════════════════════════
 //  FIREBASE · escucha de datos
 // ════════════════════════════════════════════════════════════════
-['config','players','matches','activeMatch','seasons','events','news','caja'].forEach(path => {
+['config','players','guests','matches','activeMatch','seasons','events','news','caja'].forEach(path => {
   onValue(ref(db, path), snap => {
     S[path] = snap.val() ?? (path === 'activeMatch' ? null : {});
     loaded.add(path); clearMemo();
@@ -433,7 +438,7 @@ ACT.matchDetail = k => {
   const A = teamInfo(m,'A'), B = teamInfo(m,'B');
   const plist = T => T.players.map(p => {
     const g = m.goalScorers?.[p] || 0, a = m.assists?.[p] || 0, y = m.yellowCards?.[p] || 0, r = m.redCards?.[p] || 0;
-    return `<div class="trow">${ava({...S.players[p], _key:p}, 24)}<span class="nm">${esc(pName(p))}${T.captain===p?' <span class="gold">(C)</span>':''}</span>
+    return `<div class="trow">${ava({...person(p), _key:p}, 24)}<span class="nm">${esc(pName(p))}${guestTag(p)}${T.captain===p?' <span class="gold">(C)</span>':''}</span>
       <span class="tiny">${'⚽'.repeat(Math.min(g,5))}${g>5?'×'+g:''}${a?' 🅰️'+(a>1?a:''):''}${y?' 🟨':''}${r?' 🟥':''}${m.mvp===p?' ⭐':''}</span></div>`; }).join('');
   openSheet(`Jornada ${j || ''}`, `<div class="mu small cap" style="margin-bottom:10px">${fDay(m.date)}${s ? ' · ' + esc(s.name) : ''}</div>
     <div class="board">${scoreLine(m)}</div>
@@ -498,7 +503,7 @@ function builderView(){
   if (!b.date) b.date = today();
   const act = activeSeason(), okP = players().filter(p => !p.lesionado && !p.sancionado), out = players().filter(p => p.lesionado || p.sancionado);
   const avail = okP.filter(p => inRoster(act, p._key)), others = okP.filter(p => !inRoster(act, p._key));
-  for (const k of [...b.sel]) if (!S.players[k]) b.sel.delete(k);
+  for (const k of [...b.sel]) if (!S.players[k] && !S.guests[k]) b.sel.delete(k);
   let h = `<div class="card">
     <div class="fg"><label class="fl">Fecha</label><div style="display:flex;gap:8px">
       <input class="inp" type="date" value="${esc(b.date)}" data-change="bDate" style="flex:1">
@@ -510,7 +515,7 @@ function builderView(){
     const sum = T => T.reduce((s,k) => s + rating(k), 0), sa = sum(b.A), sb = sum(b.B), tot = (sa + sb) || 1;
     const col = (T, side) => { const t = side === 'A' ? c.teamA : c.teamB, cap = side === 'A' ? b.capA : b.capB;
       return `<div class="teamcol"><h4 style="color:${esc(t.color)}"><span style="width:10px;height:10px;border-radius:50%;background:${esc(t.color)}"></span>${esc(t.name)} <span class="mu" style="margin-left:auto">${T.length}</span></h4>
-      ${T.map(k => `<div class="trow">${ava({...S.players[k],_key:k},24)}<span class="nm">${esc(pName(k))}</span>
+      ${T.map(k => `<div class="trow">${ava({...person(k),_key:k},24)}<span class="nm">${esc(pName(k))}${guestTag(k)}</span>
         <button class="${cap===k?'capon':''}" data-act="bCap" data-arg="${side}|${esc(k)}" title="Capitán">C</button>
         <button data-act="bMove" data-arg="${esc(k)}" title="Cambiar de equipo">⇄</button></div>`).join('')}</div>`; };
     h += `<div class="h2">Equipos</div>
@@ -533,10 +538,25 @@ function builderView(){
       <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${esc(p.name)}</div><div class="tiny mu">${POS_IC[p.pos]||''} ${esc(p.pos||'')} · ${stats(p._key).pts} pts</div></div></div>`; };
   h += avail.map(selRow).join('');
   if (others.length) h += `<div class="h2" style="font-size:17px">Fuera de la temporada</div><p class="tiny mu" style="margin:-4px 0 8px">Si juegan, se meten solos en ${esc(act.name)} al guardar el partido.</p>` + others.map(selRow).join('');
+  const gs = guests();
+  h += `<div class="h2" style="font-size:17px">Invitados</div><p class="tiny mu" style="margin:-4px 0 8px">Juegan y marcan, pero no salen en la clasificación. Se quedan guardados para otro día.</p>`
+    + gs.map(g => { const on = b.sel.has(g._key), n = stats(g._key, null).played + seasonsArr().reduce((a,s) => a + stats(g._key, s).played, 0);
+      return `<div class="selp ${on?'on':''}" data-act="bSel" data-arg="${esc(g._key)}"><div class="ck">${on?'✓':''}</div>${ava(g,34)}
+        <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${esc(g.name)} <span class="bdg mu" style="padding:1px 6px;font-size:9px">Invitado</span></div><div class="tiny mu">${n ? plural(n,'partido jugado','partidos jugados') : 'Aún no ha jugado'}</div></div></div>`; }).join('')
+    + `<div style="display:flex;gap:8px;margin-top:6px"><input class="inp" id="g-new" placeholder="Nombre del invitado" autocomplete="off" style="flex:1"><button class="btn ghost" data-act="addGuest">➕ Invitado</button></div>`;
   if (out.length) h += `<div class="alert red" style="margin-top:8px">🚫 <span>No disponibles: ${out.map(p => esc(p.name) + (p.lesionado ? ' 🤕' : ' 🟥')).join(', ')}</span></div>`;
   h += `<div style="position:sticky;bottom:calc(var(--nav) + 12px);margin-top:12px"><button class="btn primary full" data-act="bMake" ${b.sel.size < 2 ? 'disabled' : ''}>⚽ Hacer equipos (${b.sel.size})</button></div>`;
   return h;
 }
+ACT.addGuest = needAdmin(async () => {
+  const inp = $('#g-new'), name = (inp?.value || '').trim().replace(/\s+/g, ' ');
+  if (!name){ toast('⚠️ Escribe el nombre del invitado'); inp?.focus(); return; }
+  const same = guests().find(g => (g.name||'').toLowerCase() === name.toLowerCase()) || players().find(p => (p.name||'').toLowerCase() === name.toLowerCase());
+  if (same){ UI.builder.sel.add(same._key); toast(`✅ ${esc(same.name)} ya estaba: marcado`); render(true); return; }
+  const r = push(ref(db, 'guests'), { name, createdAt: Date.now() }); UI.builder.sel.add(r.key); await r;
+  toast(`✅ Invitado ${esc(name)} añadido`); render(true);
+});
+document.addEventListener('keydown', e => { if (e.target.id === 'g-new' && e.key === 'Enter'){ e.preventDefault(); ACT.addGuest(); } });
 ACT.bSel = k => { const s = UI.builder.sel; s.has(k) ? s.delete(k) : s.add(k); render(true); };
 ACT.bAll = () => { const b = UI.builder, act = activeSeason(), av = players().filter(p => !p.lesionado && !p.sancionado && inRoster(act, p._key));
   b.sel = b.sel.size === av.length ? new Set() : new Set(av.map(p => p._key)); render(true); };
@@ -604,7 +624,7 @@ function liveView(){
   const side = (T, s) => `<div class="col"><div class="tn" style="color:${esc(T.color)}"><span style="width:10px;height:10px;border-radius:50%;background:${esc(T.color)}"></span>${esc(T.name)}</div>
     ${IS_ADMIN ? `<div class="step big"><button data-act="liveScore" data-arg="${s}|-1">−</button><b>${m['score'+s] || 0}</b><button data-act="liveScore" data-arg="${s}|1">+</button></div>`
                : `<div class="res" style="font-size:72px;justify-content:center">${m['score'+s] || 0}</div>`}</div>`;
-  const list = T => T.players.map(k => `<div class="trow">${ava({...S.players[k],_key:k},24)}<span class="nm">${esc(pName(k))}${T.captain===k?' <span class="gold">(C)</span>':''}</span></div>`).join('');
+  const list = T => T.players.map(k => `<div class="trow">${ava({...person(k),_key:k},24)}<span class="nm">${esc(pName(k))}${guestTag(k)}${T.captain===k?' <span class="gold">(C)</span>':''}</span></div>`).join('');
   return `<div class="board"><div class="center" style="margin-bottom:10px"><span class="live"><i></i> EN JUEGO</span> <span class="mu tiny cap">· ${fDay(m.date)}</span></div>
       <div style="display:flex;align-items:center;gap:6px">${side(A,'A')}<div class="mu" style="font-family:var(--fd);font-size:20px">VS</div>${side(B,'B')}</div></div>
     ${IS_ADMIN ? `<div class="stack" style="margin-bottom:12px"><button class="btn gold full" data-act="liveFinish">🏁 Terminar y guardar</button>
@@ -637,7 +657,7 @@ function matchEditor(mode, m, key){
   const A = teamInfo(m,'A'), B = teamInfo(m,'B');
   const ed = { date: m.date || today(), scoreA: m.scoreA || 0, scoreB: m.scoreB || 0, mvp: m.mvp || '',
     g: {...(m.goalScorers||{})}, a: {...(m.assists||{})}, y: {...(m.yellowCards||{})}, r: {...(m.redCards||{})} };
-  const row = k => `<div class="edrow" data-k="${esc(k)}">${ava({...S.players[k],_key:k},26)}<span class="nm">${esc(pName(k))}</span>
+  const row = k => `<div class="edrow" data-k="${esc(k)}">${ava({...person(k),_key:k},26)}<span class="nm">${esc(pName(k))}${guestTag(k)}</span>
     <div class="step"><button data-e="g|-1">−</button><b data-v="g">${ed.g[k]||0}</b><button data-e="g|1">+</button></div>
     <div class="step"><button data-e="a|-1">−</button><b data-v="a">${ed.a[k]||0}</b><button data-e="a|1">+</button></div>
     <button class="cardbtn y ${ed.y[k]?'on':''}" data-e="y">🟨</button><button class="cardbtn r ${ed.r[k]?'on':''}" data-e="r">🟥</button></div>`;
@@ -686,7 +706,8 @@ function matchEditor(mode, m, key){
       const { startedAt, mvpVoting, mvpCandidates, matchRecord, matchKey, ...base } = m;
       const rec = { ...base, ...fields, savedAt: Date.now(), ...(act ? { seasonId: act._key } : {}) };
       const upd = { ['matches/' + k]: rec }; if (mode === 'finish') upd.activeMatch = null;
-      if (act?.roster) [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (!act.roster[p]) upd[`seasons/${act._key}/roster/${p}`] = true; });
+      if (act?.roster) [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (S.players[p] && !act.roster[p]) upd[`seasons/${act._key}/roster/${p}`] = true; });
+      [...(rec.teamA?.players||[]), ...(rec.teamB?.players||[])].forEach(p => { if (isGuest(p)) upd[`guests/${p}/lastPlayed`] = rec.date; });
       await dbUpdate(upd);
       if (mode === 'direct') resetBuilder();
       closeAllSheets(); UI.partidosTab = 'historial'; location.hash = '#/partidos'; render(true);
@@ -761,6 +782,11 @@ PAGES.jugadores = () => {
     <input class="search" type="search" placeholder="Buscar jugador…" value="${esc(UI.playerQuery)}" id="p-search" autocomplete="off">
     <div class="chips">${filters.map(([k,l]) => `<button class="chip ${f===k?'on':''}" data-act="pfilter" data-arg="${k}">${l}</button>`).join('')}</div>
     <div id="p-list">${playerList()}</div>`;
+  const gs = guests();
+  if (gs.length) h += `<div class="h2">Invitados <span class="mu small" style="font-family:var(--fb);letter-spacing:0">${gs.length}</span></div>`
+    + gs.map(g => { const car = career(g._key);
+      return `<div class="prow tap" data-act="guest" data-arg="${esc(g._key)}">${ava(g,38)}<div class="pi"><div class="pn">${esc(g.name)}</div>
+        <div class="ps">${car.played ? `${plural(car.played,'partido')} · ⚽ ${car.goals}` : 'Aún no ha jugado'}${g.lastPlayed ? ' · último ' + fDate(g.lastPlayed,{day:'numeric',month:'short'}) : ''}</div></div><span class="bdg mu">Invitado</span></div>`; }).join('');
   if (IS_ADMIN) h += `<button class="fab" data-act="editPlayer" aria-label="Añadir jugador">+</button>`;
   return h;
 };
@@ -809,8 +835,46 @@ ACT.profile = k => {
       <div><b style="font-family:var(--fd);font-size:24px">${car.mvp}</b><div class="tiny mu">MVP</div></div></div>
     <div class="h2">Logros</div><div class="badges">${BADGES.map(x => `<div class="bitem ${x.t(car)?'':'off'}"><div>${x.i}</div>${x.n}</div>`).join('')}</div>
     ${IS_ADMIN ? `<div class="stack" style="margin-top:18px"><button class="btn primary full" data-act="editPlayer" data-arg="${esc(k)}">✏️ Editar jugador</button>
+      ${act ? `<button class="btn ghost full" data-act="adjustPts" data-arg="${esc(k)}">🎯 Ponerle puntos a mano en ${esc(act.name)}</button>` : ''}
       ${p.phone && p.pay !== 'pagado' ? `<button class="btn wa full" data-act="remind" data-arg="${esc(k)}">📲 Recordarle la cuota</button>` : ''}</div>` : ''}`);
   b.parentElement.querySelector('.sheet-t').remove();
+};
+ACT.adjustPts = needAdmin(k => {
+  const act = activeSeason(), p = S.players[k]; if (!act || !p) return;
+  const ini = act.initial?.[k] || {}, fromMatches = stats(k, act).pts - (+ini.pts || 0) - (+p.bonusPoints || 0);
+  const f = [['pts','Puntos'],['played','Jugados'],['wins','Victorias'],['draws','Empates'],['goals','Goles']];
+  const b = openSheet(`🎯 Puntos de ${esc(p.name)}`, `
+    <p class="mu small" style="margin-bottom:12px">Lo que llevaba en <b>${esc(act.name)}</b> antes de apuntar sus partidos en la app. Los partidos guardados se suman aparte${fromMatches ? ` (ahora mismo le dan <b>${fromMatches}</b> pts)` : ''}.</p>
+    <div class="grid3" style="grid-template-columns:repeat(5,1fr);gap:6px">${f.map(([x,l]) => `<div class="center"><input class="ini-in" style="width:100%" type="number" inputmode="numeric" data-f="${x}" value="${ini[x] || ''}" placeholder="0"><div class="tiny mu" style="margin-top:4px">${l}</div></div>`).join('')}</div>
+    <div class="alert info" style="margin-top:14px" id="aj-tot"></div>
+    <button class="btn primary full" id="aj-save">💾 Guardar</button>`);
+  const tot = () => { $('#aj-tot', b).innerHTML = `🏆 <span>Total en la clasificación: <b>${(parseInt($('[data-f=pts]', b).value) || 0) + fromMatches + (+p.bonusPoints || 0)} pts</b></span>`; };
+  b.addEventListener('input', tot); tot(); setTimeout(() => $('[data-f=pts]', b).select(), 300);
+  $('#aj-save', b).onclick = async () => {
+    const o = {}; $$('[data-f]', b).forEach(i => { const v = parseInt(i.value) || 0; if (v) o[i.dataset.f] = v; });
+    const upd = { [`seasons/${act._key}/initial/${k}`]: Object.keys(o).length ? o : null };
+    if (act.roster && !act.roster[k]) upd[`seasons/${act._key}/roster/${k}`] = true;
+    await dbUpdate(upd); closeAllSheets(); toast(`✅ Puntos de ${esc(p.name)} guardados`);
+  };
+});
+ACT.guest = k => {
+  const g = S.guests[k]; if (!g) return; const car = career(k);
+  const b = openSheet(`👤 ${esc(g.name)}`, `<p class="mu small" style="margin-bottom:12px">Invitado · no sale en la clasificación</p>
+    <div class="grid3"><div class="stat"><div class="v">${car.played}</div><div class="l">Partidos</div></div><div class="stat"><div class="v ok">${car.goals}</div><div class="l">Goles</div></div><div class="stat"><div class="v">${car.wins}</div><div class="l">Victorias</div></div></div>
+    ${IS_ADMIN ? `<div class="stack" style="margin-top:16px">
+      <div class="fg" style="margin:0"><label class="fl">Nombre</label><div style="display:flex;gap:8px"><input class="inp" id="gu-n" value="${esc(g.name)}" style="flex:1"><button class="btn ghost" id="gu-ren">Guardar</button></div></div>
+      <button class="btn primary full" id="gu-up">⬆️ Hacer jugador de la peña</button>
+      <p class="tiny mu">Pasa a la lista de jugadores con sus partidos de invitado. Desde ese momento puntúa en la clasificación.</p>
+      <button class="btn danger full" id="gu-del">🗑️ Borrar invitado</button></div>` : ''}`);
+  if (!IS_ADMIN) return;
+  $('#gu-ren', b).onclick = async () => { const n = $('#gu-n', b).value.trim(); if (!n) return; await update(ref(db, 'guests/' + k), { name: n }); closeSheet(); toast('✅ Nombre guardado'); };
+  $('#gu-up', b).onclick = () => confirmBox(`¿Pasar a <b>${esc(g.name)}</b> a jugador de la peña?`, 'Hacer jugador', async () => {
+    const act = activeSeason(), upd = { ['players/' + k]: { name: g.name, pos:'Centrocampista', pay:'pendiente', createdAt: Date.now() }, ['guests/' + k]: null };
+    if (act?.roster) upd[`seasons/${act._key}/roster/${k}`] = true;
+    await dbUpdate(upd); closeAllSheets(); toast(`✅ ${esc(g.name)} ya es jugador. Complétale la ficha en Jugadores`, 4000);
+  }, false);
+  $('#gu-del', b).onclick = () => confirmBox(`¿Borrar a <b>${esc(g.name)}</b>?${car.played ? '<br><span class="small mu">En los partidos que jugó aparecerá como “—”.</span>' : ''}`, 'Borrar', async () => {
+    await remove(ref(db, 'guests/' + k)); closeAllSheets(); toast('🗑️ Invitado borrado'); });
 };
 ACT.remind = k => { const p = S.players[k], c = cfg();
   wa(`Hola ${p.name} 👋 Te recordamos que tienes pendiente la cuota de la ${c.name}: *${c.cuota} €*. ¡Gracias! ⚽`, p.phone); };
@@ -865,7 +929,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>📢</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v6<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v7<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Temporadas
 PAGES.temporadas = () => {

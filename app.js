@@ -286,7 +286,7 @@ function openLogin(){
 //  RENDER / NAVEGACIÓN
 // ════════════════════════════════════════════════════════════════
 const PAGES = {};
-const SUBPAGES = ['calendario','noticias','caja','temporadas','muro','ajustes'];
+const SUBPAGES = ['calendario','noticias','caja','temporadas','muro','ajustes','estadisticas'];
 function route(){
   const p = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   UI.page = PAGES[p] ? p : 'inicio';
@@ -461,7 +461,7 @@ ACT.matchDetail = k => {
       <div class="teamcol"><h4><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${esc(A.color)}"></span>${esc(A.name)}</h4>${plist(A)}</div>
       <div class="teamcol"><h4><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${esc(B.color)}"></span>${esc(B.name)}</h4>${plist(B)}</div>
     </div>
-    <button class="btn wa full" style="margin-top:14px" data-act="shareResult" data-arg="${esc(k)}">📲 Compartir por WhatsApp</button>
+    <div class="row2" style="margin-top:14px"><button class="btn wa" data-act="shareResult" data-arg="${esc(k)}">📲 Texto</button><button class="btn gold" data-act="resultImg" data-arg="${esc(k)}">🖼️ Imagen</button></div>
     ${IS_ADMIN ? `<div class="row2" style="margin-top:8px"><button class="btn ghost" data-act="editMatch" data-arg="${esc(k)}">✏️ Editar</button><button class="btn danger" data-act="delMatch" data-arg="${esc(k)}">🗑️ Borrar</button></div>` : ''}`);
 };
 ACT.delMatch = needAdmin(k => confirmBox('¿Borrar este partido? Se quitará de la clasificación.', 'Borrar', async () => {
@@ -480,6 +480,73 @@ function resultText(m){
     + `\n\n👉 ${location.origin}`;
 }
 ACT.shareResult = k => wa(resultText({...S.matches[k], _key:k}));
+
+// Tarjeta del resultado en imagen (1080×1350, formato vertical que queda bien en WhatsApp e Instagram)
+function rrect(x, X, Y, w, h, r, fill, stroke){
+  x.beginPath(); x.moveTo(X+r, Y); x.arcTo(X+w, Y, X+w, Y+h, r); x.arcTo(X+w, Y+h, X, Y+h, r); x.arcTo(X, Y+h, X, Y, r); x.arcTo(X, Y, X+w, Y, r); x.closePath();
+  if (fill){ x.fillStyle = fill; x.fill(); } if (stroke){ x.lineWidth = 3; x.strokeStyle = stroke; x.stroke(); }
+}
+async function resultCanvas(m){
+  const c = cfg(), A = teamInfo(m,'A'), B = teamInfo(m,'B');
+  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(x => x._key === m._key) + 1;
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  try { await Promise.all([document.fonts.load('100px "Bebas Neue"'), document.fonts.load('700 40px Inter'), document.fonts.load('800 40px Inter')]); } catch {}
+  const FD = '"Bebas Neue", Impact, "Arial Narrow", sans-serif', FB = 'Inter, system-ui, sans-serif';
+  // fondo con las rayas del escudo
+  let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.55, '#170709'); g.addColorStop(1, '#0c0809');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
+  g = x.createRadialGradient(W/2, 200, 10, W/2, 200, 560); g.addColorStop(0, 'rgba(245,194,43,.28)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // escudo
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg'; });
+  if (img){ x.save(); x.beginPath(); x.arc(W/2, 175, 112, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-112, 63, 224, 224); x.restore();
+    x.lineWidth = 9; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 175, 114, 0, Math.PI*2); x.stroke(); }
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#fff'; x.font = `78px ${FD}`; x.fillText(c.name.toUpperCase(), W/2, 368, W-120);
+  x.fillStyle = '#f5c22b'; x.font = `700 30px ${FB}`; x.fillText((j ? `JORNADA ${j} · ` : '') + fDay(m.date).toUpperCase(), W/2, 416, W-120);
+  // marcador
+  rrect(x, 60, 452, W-120, 330, 40, 'rgba(0,0,0,.42)', 'rgba(245,194,43,.4)');
+  const side = (T, cx, win) => { x.globalAlpha = (m.winner === 'draw' || win) ? 1 : .55;
+    x.fillStyle = T.color; x.beginPath(); x.arc(cx, 505, 15, 0, Math.PI*2); x.fill();
+    x.fillStyle = '#fff'; x.font = `800 36px ${FB}`; x.fillText(T.name.toUpperCase(), cx, 562, 360); x.globalAlpha = 1; };
+  side(A, 280, m.winner === 'A'); side(B, W-280, m.winner === 'B');
+  x.fillStyle = '#fff'; x.font = `210px ${FD}`; x.fillText(String(m.scoreA ?? 0), 280, 768); x.fillText(String(m.scoreB ?? 0), W-280, 768);
+  x.fillStyle = 'rgba(255,255,255,.45)'; x.font = `130px ${FD}`; x.fillText('–', W/2, 725);
+  // ganador
+  x.fillStyle = '#f5c22b'; x.font = `64px ${FD}`;
+  x.fillText(m.winner === 'draw' ? '⚖️  EMPATE' : `🏆  GANA ${(m.winner === 'A' ? A.name : B.name).toUpperCase()}`, W/2, 862, W-120);
+  // goleadores por equipo
+  const goalsOf = T => T.players.map(k => [k, +(m.goalScorers?.[k] || 0)]).filter(([,n]) => n > 0).sort((a,b) => b[1]-a[1]);
+  const col = (T, cx) => { const l = goalsOf(T); x.font = `600 32px ${FB}`; x.fillStyle = '#e9dcdf';
+    l.slice(0, 5).forEach(([k,n], i) => x.fillText(`⚽ ${pName(k)}${n > 1 ? ' ×' + n : ''}`, cx, 930 + i*46, 440));
+    if (l.length > 5){ x.fillStyle = '#a7959a'; x.fillText(`+${l.length - 5} más`, cx, 930 + 5*46, 440); } };
+  const anyGoals = goalsOf(A).length || goalsOf(B).length;
+  if (anyGoals){ col(A, 290); col(B, W-290); }
+  // MVP y podio
+  const lines = Math.min(6, Math.max(goalsOf(A).length, goalsOf(B).length));
+  let y = anyGoals ? 930 + lines*46 + 70 : 960;
+  if (m.mvp){ rrect(x, W/2-300, y-52, 600, 74, 37, 'rgba(245,194,43,.16)', 'rgba(245,194,43,.55)');
+    x.fillStyle = '#f5c22b'; x.font = `800 36px ${FB}`; x.fillText(`⭐ MVP: ${pName(m.mvp)}`, W/2, y-4, 560); y += 70; }
+  const t = table(s).slice(0, 3);
+  if (t.length && y < 1290){ x.fillStyle = '#e9dcdf'; x.font = `600 30px ${FB}`;
+    x.fillText(t.map((p,i) => `${['🥇','🥈','🥉'][i]} ${p.name} ${p.pts}`).join('    '), W/2, y + 10, W-100); }
+  x.fillStyle = 'rgba(255,255,255,.4)'; x.font = `600 24px ${FB}`; x.fillText(location.host || '3tiemposfc.es', W/2, H-28);
+  return cv;
+}
+ACT.resultImg = async k => {
+  const m = {...S.matches[k], _key:k}; if (!S.matches[k]) return;
+  toast('🖼️ Preparando la imagen…', 1500);
+  const cv = await resultCanvas(m), url = cv.toDataURL('image/png');
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const file = new File([blob], `resultado-${m.date || today()}.png`, { type:'image/png' });
+  const b = openSheet('🖼️ Imagen del resultado', `<img src="${url}" alt="Resultado" style="width:100%;border-radius:14px;border:1px solid var(--b2);display:block">
+    <div class="stack" style="margin-top:12px">
+      ${navigator.canShare?.({ files:[file] }) ? '<button class="btn wa full" id="ri-share">📲 Compartir imagen</button>' : ''}
+      <button class="btn ghost full" id="ri-dl">⬇️ Descargar imagen</button>
+      <p class="tiny mu center">Descárgala y mándala al grupo como una foto.</p></div>`);
+  $('#ri-share', b)?.addEventListener('click', async () => { try { await navigator.share({ files:[file], text: `⚽ ${cfg().name}` }); } catch {} });
+  $('#ri-dl', b).onclick = () => { const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); };
+};
 
 // ── Crear partido (solo admin)
 function rating(k){ const st = stats(k); return (st.pts + 3) / (st.played + 2); } // media de puntos suavizada
@@ -782,7 +849,8 @@ function matchEditor(mode, m, key){
       const j = matchesOf(act).findIndex(x => x._key === k) + 1;
       const sb = openSheet('✅ ¡Partido guardado!', `<div class="board">${scoreLine({...rec,_key:k})}</div>
         <p class="mu small center" style="margin-bottom:14px">${j ? `Jornada ${j} · ` : ''}la clasificación ya está actualizada.</p>
-        <button class="btn wa full" data-act="shareResult" data-arg="${k}">📲 Mandar resultado al grupo</button>
+        <button class="btn gold full" data-act="resultImg" data-arg="${k}">🖼️ Imagen del resultado</button>
+        <button class="btn wa full" style="margin-top:8px" data-act="shareResult" data-arg="${k}">📲 Mandar resultado en texto</button>
         <button class="btn ghost full" style="margin-top:8px" id="ok-close">Cerrar</button>`);
       $('#ok-close', sb).onclick = closeSheet;
     } catch (err){ console.error(err); toast('⚠️ No se pudo guardar: ' + err.message, 4000); $('#ed-save', b).disabled = false; }
@@ -821,7 +889,8 @@ PAGES.clasificacion = () => {
       <div class="center"><div class="v">${p[f[0]]}</div><div class="tiny mu">${f[2]} ${f[1]}</div></div></div>`).join('')
       : `<div class="empty"><div class="i">${f[2]}</div><p>Todavía nadie en esta lista</p></div>`;
   }
-  h += `<button class="btn wa full" data-act="shareTable">📲 Mandar clasificación al grupo</button>`;
+  h += `<button class="btn wa full" data-act="shareTable">📲 Mandar clasificación al grupo</button>
+    <button class="btn ghost full" style="margin-top:8px" data-act="go" data-arg="estadisticas">📈 Estadísticas curiosas</button>`;
   return h;
 };
 ACT.rtab = t => { UI.rankTab = t; render(true); };
@@ -894,6 +963,19 @@ ACT.profile = k => {
       <div class="stat"><div class="v gold">${st.mvp}</div><div class="l">MVP</div></div>
     </div>
     ${st.form.length ? `<div style="display:flex;align-items:center;gap:6px;margin-top:12px" class="small mu">Últimos partidos: ${st.form.slice(-5).map(r => `<span class="bdg ${r==='V'?'ok':r==='E'?'warn':'no'}">${r}</span>`).join('')}</div>` : ''}
+    ${(() => { const ms = allMatches().filter(m => sideOf(m, k)); if (ms.length < 2) return '';
+      const mate = pairsOf(ms).filter(x => (x.a === k || x.b === k) && x.n >= 2).sort((a,b) => b.v - a.v || pct(b.v,b.n) - pct(a.v,a.n))[0];
+      const nem = rivalsOf(ms).filter(r => r.x === k && r.d >= 2 && r.d > r.v).sort((a,b) => b.d - a.d)[0];
+      const fav = rivalsOf(ms).filter(r => r.x === k && r.v >= 2 && r.v > r.d).sort((a,b) => b.v - a.v)[0];
+      if (!mate && !nem && !fav) return '';
+      const row = (i, t, o, d) => `<div class="trow" style="padding:8px 0"><span style="font-size:20px;width:28px;text-align:center">${i}</span>${ava({...person(o),_key:o},28)}<span class="nm">${t}: <b>${esc(pName(o))}</b><div class="tiny mu" style="font-weight:500">${d}</div></span></div>`;
+      const other = x => x.a === k ? x.b : x.a;
+      return `<div class="h2">Compañeros y rivales</div><div class="card" style="padding:6px 14px">`
+        + (mate && mate.v ? row('🤝','Mejor compañero', other(mate), `${mate.v} victorias juntos de ${mate.n}`) : '')
+        + (fav ? row('😎','Su víctima favorita', fav.y, `Le ha ganado ${fav.v} de ${fav.n}`) : '')
+        + (nem ? row('😈','Su bestia negra', nem.y, `Ha perdido ${nem.d} de ${nem.n} contra él`) : '') + `</div>`; })()}
+    ${p.rol !== 'invitado' && periodsList(6).length > 1 ? `<div class="h2">Cuotas</div><div style="display:flex;gap:6px;flex-wrap:wrap">${periodsList(6).map(per => { const v = cuotaPaid(k, per);
+      return `<span class="bdg ${v === 'pagado' ? 'ok' : v === 'parcial' ? 'warn' : 'no'}">${v === 'pagado' ? '✅' : v === 'parcial' ? '⚠️' : '❌'} ${esc(periodLabel(per))}</span>`; }).join('')}</div>` : ''}
     <div class="h2">Total histórico</div>
     <div class="card" style="display:flex;justify-content:space-around;text-align:center;padding:12px">
       <div><b style="font-family:var(--fd);font-size:24px">${car.played}</b><div class="tiny mu">PARTIDOS</div></div>
@@ -984,9 +1066,93 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/caja"><span>💰</span><b>Caja</b><small>Cuotas, gastos y saldo</small></a>
   <a href="#/calendario"><span>📅</span><b>Calendario</b><small>Eventos y quedadas</small></a>
   <a href="#/noticias"><span>📢</span><b>Noticias</b><small>Avisos de la peña</small></a>
+  <a href="#/estadisticas"><span>📈</span><b>Estadísticas</b><small>Parejas, rivales y récords</small></a>
   <a href="#/muro"><span>😤</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/ajustes"><span>⚙️</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v11<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v12<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+
+// ── Estadísticas curiosas
+function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
+// Parejas: cómo les va cuando juegan en el mismo equipo
+function pairsOf(ms){
+  const map = new Map();
+  for (const m of ms) for (const side of ['A','B']){
+    const ps = (side === 'A' ? m.teamA?.players : m.teamB?.players) || [], r = sideRes(m, side);
+    for (let i = 0; i < ps.length; i++) for (let j = i+1; j < ps.length; j++){
+      const [a, b] = [ps[i], ps[j]].sort(), key = a + '|' + b, o = map.get(key) || { a, b, n:0, v:0, e:0, d:0 };
+      o.n++; o[r === 'V' ? 'v' : r === 'E' ? 'e' : 'd']++; map.set(key, o);
+    }
+  }
+  return [...map.values()];
+}
+// Rivales: cuántas veces pierde X cuando juega contra Y
+function rivalsOf(ms){
+  const map = new Map();
+  for (const m of ms){
+    const A = m.teamA?.players || [], B = m.teamB?.players || [];
+    for (const a of A) for (const b of B) for (const [x, y, side] of [[a, b, 'A'], [b, a, 'B']]){
+      const key = x + '>' + y, o = map.get(key) || { x, y, n:0, v:0, e:0, d:0 };
+      const r = sideRes(m, side); o.n++; o[r === 'V' ? 'v' : r === 'E' ? 'e' : 'd']++; map.set(key, o);
+    }
+  }
+  return [...map.values()];
+}
+const pct = (a, n) => n ? Math.round(a / n * 100) : 0;
+function statsScope(){
+  if (UI.statsScope === 'all') return { label:'Histórico', ms: allMatches() };
+  const s = activeSeason(); return { label: s ? s.name : 'Sin temporada', ms: matchesOf(s) };
+}
+PAGES.estadisticas = () => {
+  const { label, ms } = statsScope();
+  let h = `<div class="h1">Estadísticas</div>
+    <div class="tabs">${[['season', activeSeason() ? '🏁 ' + esc(activeSeason().name) : '🏁 Temporada'], ['all','📚 Histórico']].map(([k,l]) => `<button class="${(UI.statsScope||'season')===k?'on':''}" data-act="stScope" data-arg="${k}">${l}</button>`).join('')}</div>`;
+  if (ms.length < 2) return h + `<div class="empty"><div class="i">📈</div><p>Hacen falta al menos 2 partidos en ${esc(label)} para sacar estadísticas.</p></div>`;
+  const c = cfg(), minN = ms.length >= 8 ? 3 : 2;
+  // Petos
+  const aW = ms.filter(m => m.winner === 'A').length, bW = ms.filter(m => m.winner === 'B').length, dr = ms.length - aW - bW;
+  const goals = ms.reduce((t,m) => t + (+m.scoreA||0) + (+m.scoreB||0), 0);
+  h += `<div class="h2">${esc(c.teamA.name)} vs ${esc(c.teamB.name)}</div>
+    <div class="card"><div style="display:flex;align-items:center;text-align:center">
+      <div style="flex:1"><div style="font-family:var(--fd);font-size:44px;color:${esc(c.teamA.color)}">${aW}</div><div class="tiny mu">VICTORIAS</div></div>
+      <div style="flex:1"><div style="font-family:var(--fd);font-size:34px" class="mu">${dr}</div><div class="tiny mu">EMPATES</div></div>
+      <div style="flex:1"><div style="font-family:var(--fd);font-size:44px;color:${esc(c.teamB.color)}">${bW}</div><div class="tiny mu">VICTORIAS</div></div></div>
+      <div class="balance"><div class="bar"><div style="width:${pct(aW,ms.length)}%;background:${esc(c.teamA.color)}"></div><div style="width:${pct(dr,ms.length)}%;background:var(--s3)"></div><div style="flex:1;background:${esc(c.teamB.color)}"></div></div></div>
+      <div class="small mu center">${plural(ms.length,'partido')} · ${goals} goles · <b style="color:var(--tx)">${(goals/ms.length).toFixed(1)}</b> por partido</div></div>`;
+  // Récords
+  const big = [...ms].sort((a,b) => Math.abs(b.scoreA-b.scoreB) - Math.abs(a.scoreA-a.scoreB))[0];
+  const most = [...ms].sort((a,b) => (b.scoreA+b.scoreB) - (a.scoreA+a.scoreB))[0];
+  const hat = []; ms.forEach(m => Object.entries(m.goalScorers||{}).forEach(([k,n]) => { if (n >= 3) hat.push({ k, n, m }); }));
+  const bestGame = []; ms.forEach(m => Object.entries(m.goalScorers||{}).forEach(([k,n]) => bestGame.push({ k, n:+n, m }))); bestGame.sort((a,b) => b.n - a.n);
+  const rec = (i, t, v, d, k) => `<div class="wall g" ${k ? `data-act="matchDetail" data-arg="${esc(k)}" style="cursor:pointer"` : ''}><div class="e">${i}</div><div style="flex:1;min-width:0"><div class="t">${t}</div><div class="n">${v}</div><div class="d">${d}</div></div></div>`;
+  h += `<div class="h2">Récords</div>`
+    + (big && big.scoreA !== big.scoreB ? rec('💥','Mayor goleada', `${esc(teamInfo(big,'A').name)} ${big.scoreA} – ${big.scoreB} ${esc(teamInfo(big,'B').name)}`, fDay(big.date), big._key) : '')
+    + (most ? rec('🎆','Partido con más goles', `${most.scoreA + most.scoreB} goles`, `${most.scoreA} – ${most.scoreB} · ${fDay(most.date)}`, most._key) : '')
+    + (bestGame[0]?.n > 1 ? rec('🎯','Más goles en un partido', `${esc(pName(bestGame[0].k))} · ${bestGame[0].n} goles`, fDay(bestGame[0].m.date), bestGame[0].m._key) : '')
+    + (hat.length ? rec('🎩','Hat-tricks', plural(hat.length,'hat-trick'), hat.slice(0,6).map(x => esc(pName(x.k)) + (x.n > 3 ? ` (${x.n})` : '')).join(' · ')) : '');
+  // Parejas
+  const pairs = pairsOf(ms).filter(p => p.n >= minN);
+  const top = [...pairs].sort((a,b) => pct(b.v,b.n) - pct(a.v,a.n) || b.n - a.n).slice(0,5);
+  const worst = [...pairs].sort((a,b) => pct(b.d,b.n) - pct(a.d,a.n) || b.n - a.n).filter(p => p.d > p.v).slice(0,3);
+  const pairRow = (p, good) => `<div class="prow"><div style="display:flex">${ava({...person(p.a),_key:p.a},34)}<div style="margin-left:-10px">${ava({...person(p.b),_key:p.b},34)}</div></div>
+    <div class="pi"><div class="pn">${esc(pName(p.a))} + ${esc(pName(p.b))}</div><div class="ps">${p.v}V ${p.e}E ${p.d}D en ${plural(p.n,'partido')} juntos</div></div>
+    <div class="center"><div style="font-family:var(--fd);font-size:26px;color:${good ? 'var(--ok)' : 'var(--bad)'}">${pct(good ? p.v : p.d, p.n)}%</div><div class="tiny mu">${good ? 'GANAN' : 'PIERDEN'}</div></div></div>`;
+  h += `<div class="h2">🤝 Parejas de oro</div><p class="tiny mu" style="margin:-4px 0 8px">Quién gana más cuando juegan en el mismo equipo (mínimo ${minN} partidos juntos).</p>`
+    + (top.length ? top.map(p => pairRow(p, true)).join('') : '<div class="mu small">Aún no hay parejas que hayan coincidido bastante.</div>');
+  if (worst.length) h += `<div class="h2">💔 Parejas gafadas</div>` + worst.map(p => pairRow(p, false)).join('');
+  // Bestias negras
+  const riv = rivalsOf(ms).filter(r => r.d >= 2 && r.d > r.v).sort((a,b) => b.d - a.d || pct(b.d,b.n) - pct(a.d,a.n)).slice(0,6);
+  h += `<div class="h2">😈 Bestias negras</div><p class="tiny mu" style="margin:-4px 0 8px">Jugadores que casi siempre pierden contra el mismo rival.</p>`
+    + (riv.length ? riv.map(r => `<div class="prow">${ava({...person(r.x),_key:r.x},34)}<div class="pi"><div class="pn">${esc(pName(r.x))} <span class="mu" style="font-weight:600">contra</span> ${esc(pName(r.y))}</div>
+        <div class="ps">Ha perdido ${r.d} de ${r.n} · ganado ${r.v}</div></div>${ava({...person(r.y),_key:r.y},34)}</div>`).join('')
+      : '<div class="mu small">Nadie tiene todavía una bestia negra clara.</div>');
+  // Racha más larga
+  const streaks = players().map(p => { let best = 0, cur = 0;
+    for (const m of ms){ const sd = sideOf(m, p._key); if (!sd) continue; if (sideRes(m, sd) === 'V'){ cur++; best = Math.max(best, cur); } else cur = 0; }
+    return { p, best }; }).filter(x => x.best >= 2).sort((a,b) => b.best - a.best).slice(0,3);
+  if (streaks.length) h += `<div class="h2">🔥 Rachas más largas</div>` + streaks.map(({p,best}) => `<div class="rk" data-act="profile" data-arg="${esc(p._key)}">${ava(p,34)}<div style="flex:1"><b>${esc(p.name)}</b><div class="tiny mu">victorias seguidas</div></div><div class="v">${best}</div></div>`).join('');
+  return h;
+};
+ACT.stScope = k => { UI.statsScope = k; render(true); };
 
 // ── Temporadas
 PAGES.temporadas = () => {
@@ -1158,7 +1324,7 @@ PAGES.caja = () => {
     <div class="card ${ing-gas >= 0 ? 'goldish' : 'redish'} center"><div class="tiny mu" style="font-weight:800;letter-spacing:.6px">SALDO</div>
       <div style="font-family:var(--fd);font-size:52px;line-height:1.1;color:${ing-gas >= 0 ? 'var(--gold)' : 'var(--bad)'}">${eur(ing-gas)}</div>
       <div class="small mu">Ingresos <b class="ok">${eur(ing)}</b> · Gastos <b style="color:var(--bad)">${eur(gas)}</b></div></div>
-    <div class="h2">Cuotas <span class="mu small" style="font-family:var(--fb);letter-spacing:0">${c.cuota} € / ${freq} · ${paid} de ${ps.length} pagadas</span></div>
+    <div class="h2">Cuotas · ${esc(periodLabel(curPeriod()))} <span class="mu small" style="font-family:var(--fb);letter-spacing:0">${c.cuota} € / ${freq} · ${paid} de ${ps.length}</span><button class="more" data-act="cuotaHist">Historial →</button></div>
     <div class="balance" style="margin-top:0"><div class="bar"><div style="width:${ps.length ? paid/ps.length*100 : 0}%;background:var(--ok)"></div></div></div>
     ${IS_ADMIN ? '<p class="tiny mu" style="margin-bottom:8px">Toca un jugador para cambiar su estado. Al marcarlo como pagado se apunta la cuota como ingreso.</p>' : ''}
     ${ps.map(p => `<div class="prow ${IS_ADMIN?'tap':''}" ${IS_ADMIN ? `data-act="togglePay" data-arg="${esc(p._key)}"` : ''}>${ava(p,32)}<div class="pi"><div class="pn" style="font-size:14px">${esc(p.name)}</div></div>
@@ -1173,23 +1339,59 @@ PAGES.caja = () => {
   if (IS_ADMIN) h += `<button class="fab" data-act="addMov" aria-label="Añadir movimiento">+</button>`;
   return h;
 };
+// Periodos de cuota: cada uno se identifica por su mes de inicio (AAAA-MM)
+const curPeriod = () => S.config.periodo || today().slice(0, 7);
+const periodLabel = id => { const [y, mo] = String(id).split('-').map(Number); if (!y || !mo) return String(id);
+  const d = new Date(y, mo - 1, 1), m = d.toLocaleDateString('es-ES', { month:'short' }).replace('.', '');
+  return cfg().freq === 12 ? String(y) : `${m} ${String(y).slice(2)}`; };
+const movPeriod = m => m.periodo || (m.date || '').slice(0, 7);
+function cuotaPaid(k, per){ // ¿pagó k en ese periodo?
+  if (per === curPeriod() && S.players[k]?.pay === 'pagado') return 'pagado';
+  if (per === curPeriod() && S.players[k]?.pay === 'parcial') return 'parcial';
+  return arr(S.caja).some(m => m.categoria === 'Cuotas' && m.playerKey === k && movPeriod(m) === per) ? 'pagado' : null;
+}
+function periodsList(n=6){
+  const set = new Set([curPeriod()]);
+  arr(S.caja).filter(m => m.categoria === 'Cuotas' && m.playerKey).forEach(m => set.add(movPeriod(m)));
+  return [...set].filter(Boolean).sort().reverse().slice(0, n);
+}
+ACT.cuotaHist = () => {
+  const ps = players(), pers = periodsList(6), eur = n => (Math.round(n*100)/100).toLocaleString('es-ES') + ' €';
+  const cell = (k, per) => { const v = cuotaPaid(k, per); return `<td style="font-size:16px">${v === 'pagado' ? '✅' : v === 'parcial' ? '⚠️' : '<span style="opacity:.55">❌</span>'}</td>`; };
+  const totals = pers.map(per => arr(S.caja).filter(m => m.categoria === 'Cuotas' && movPeriod(m) === per).reduce((t,m) => t + (+m.importe||0), 0));
+  openSheet('📅 Historial de cuotas', `<p class="mu small" style="margin-bottom:10px">Quién ha pagado en cada periodo. El primero es el actual.</p>
+    <div class="ini-t" style="max-height:60vh"><table class="lt"><thead><tr><th class="nm" style="padding-left:8px">Jugador</th>${pers.map((p,i) => `<th style="${i===0?'color:var(--gold)':''}">${esc(periodLabel(p))}</th>`).join('')}</tr></thead><tbody>
+      ${ps.map(p => `<tr style="cursor:default"><td class="nm" style="padding-left:8px"><div class="nmw">${ava(p,22)}<div class="nmt" style="max-width:86px">${esc(p.name)}</div></div></td>${pers.map(per => cell(p._key, per)).join('')}</tr>`).join('')}
+      <tr style="cursor:default"><td class="nm" style="padding-left:8px"><b class="small">Cobrado</b></td>${totals.map(t => `<td class="tiny" style="font-weight:800;color:var(--ok)">${t ? eur(t) : '—'}</td>`).join('')}</tr>
+    </tbody></table></div>`);
+};
 ACT.togglePay = needAdmin(async (k, el, e) => {
   if (e.target.closest('[data-act=remind]')) return;
-  const p = S.players[k]; if (!p) return; const c = cfg();
+  const p = S.players[k]; if (!p) return; const c = cfg(), per = curPeriod();
   const next = p.pay === 'pagado' ? 'pendiente' : 'pagado', upd = { [`players/${k}/pay`]: next };
+  if (!S.config.periodo) upd['config/periodo'] = per;
   if (next === 'pagado'){
-    upd['caja/' + newKey('caja')] = { tipo:'ingreso', concepto:`Cuota · ${p.name}`, importe:c.cuota, categoria:'Cuotas', date:today(), ts:Date.now(), playerKey:k };
+    upd['caja/' + newKey('caja')] = { tipo:'ingreso', concepto:`Cuota ${periodLabel(per)} · ${p.name}`, importe:c.cuota, categoria:'Cuotas', date:today(), ts:Date.now(), playerKey:k, periodo:per };
   } else {
-    const last = arr(S.caja).filter(m => m.playerKey === k && m.categoria === 'Cuotas').sort((a,b) => (b.ts||0) - (a.ts||0))[0];
+    const last = arr(S.caja).filter(m => m.playerKey === k && m.categoria === 'Cuotas' && movPeriod(m) === per).sort((a,b) => (b.ts||0) - (a.ts||0))[0];
     if (last) upd['caja/' + last._key] = null;
   }
   await dbUpdate(upd); toast(next === 'pagado' ? `✅ ${esc(p.name)}: pagado (+${c.cuota} €)` : `↩️ ${esc(p.name)}: pendiente`);
 });
-ACT.newPeriod = needAdmin(() => confirmBox('¿Empezar un periodo nuevo? Todos los jugadores pasarán a <b>pendiente</b>. Los ingresos ya apuntados se quedan.', 'Empezar periodo', async () => {
-  const upd = {}; players().forEach(p => upd[`players/${p._key}/pay`] = 'pendiente');
-  // se desvinculan los ingresos anteriores para que no se borren al desmarcar
-  arr(S.caja).filter(m => m.playerKey).forEach(m => upd[`caja/${m._key}/playerKey`] = null);
-  await dbUpdate(upd); toast('🔄 Nuevo periodo empezado'); }, false));
+ACT.newPeriod = needAdmin(() => {
+  const cur = curPeriod(), [y, mo] = cur.split('-').map(Number), nx = new Date(y, mo - 1 + cfg().freq, 1);
+  const def = `${nx.getFullYear()}-${String(nx.getMonth()+1).padStart(2,'0')}`, max = today().slice(0,7) > def ? today().slice(0,7) : def;
+  const b = openSheet('🔄 Nuevo periodo de cuotas', `<p class="mu small" style="margin-bottom:12px">Ahora estáis en <b>${esc(periodLabel(cur))}</b>. Al empezar el nuevo, todos pasan a <b>pendiente</b>. Lo pagado hasta ahora queda en el historial.</p>
+    <div class="fg"><label class="fl">Nuevo periodo empieza en</label><input class="inp" type="month" id="np-m" value="${max}"></div>
+    <button class="btn primary full" id="np-go">Empezar periodo</button>`);
+  $('#np-go', b).onclick = async () => {
+    const per = $('#np-m', b).value || max; if (per <= cur){ toast('⚠️ Tiene que ser posterior a ' + periodLabel(cur)); return; }
+    const upd = { 'config/periodo': per }; players().forEach(p => upd[`players/${p._key}/pay`] = 'pendiente');
+    // los ingresos antiguos sin periodo se quedan en el periodo anterior
+    arr(S.caja).filter(m => m.categoria === 'Cuotas' && m.playerKey && !m.periodo).forEach(m => upd[`caja/${m._key}/periodo`] = cur);
+    await dbUpdate(upd); closeSheet(); toast(`🔄 Periodo ${esc(periodLabel(per))} empezado`);
+  };
+});
 ACT.addMov = needAdmin(() => {
   let tipo = 'gasto';
   const b = openSheet('💰 Nuevo movimiento', `

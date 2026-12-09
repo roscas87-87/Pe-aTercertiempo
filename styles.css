@@ -438,3 +438,5 @@ details.dt2[open] summary::before{content:'▾ '}
 .legend span{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700}
 .legend i{width:12px;height:4px;border-radius:2px}
 .radar{width:100%;max-width:300px;display:block;margin:0 auto}
+.tabs{gap:3px}
+.tabs button{padding:9px 6px;font-size:12px;display:flex;align-items:center;justify-content:center;gap:4px}

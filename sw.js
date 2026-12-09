@@ -1,6 +1,6 @@
 // ── PEÑA TERCER TIEMPO · Service Worker ─────────────────────────
 // Red primero (datos siempre frescos) y copia en caché para abrir sin conexión.
-const CACHE = 'pena3t-v17';
+const CACHE = 'pena3t-v18';
 const ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/logo.jpg', '/favicon.png', '/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {

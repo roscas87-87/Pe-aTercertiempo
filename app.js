@@ -95,6 +95,7 @@ const ICONS = {
   assist:'<path d="M4.5 19.5 18 6"/><path d="M10 5.5h8.5V14"/>',
   cards:'<rect x="4" y="5" width="11" height="15" rx="2" transform="rotate(-8 9.5 12.5)"/><rect x="9.5" y="4" width="11" height="15" rx="2" transform="rotate(8 15 11.5)"/>',
   list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
+  glove:'<path d="M7 21v-6.5L4.6 11a1.6 1.6 0 0 1 2.6-1.9L9 11V5a1.5 1.5 0 0 1 3 0v4.5V4a1.5 1.5 0 0 1 3 0v5.5V5.5a1.5 1.5 0 0 1 3 0V15c0 3.3-2.4 6-5.5 6z"/>',
   whistle:'<circle cx="9" cy="14" r="5"/><path d="M12.5 10.5 21 7v4l-6.5 1.7"/><path d="M7 4l1.2 2.6M3.5 6.2 5.8 8"/>',
 };
 const ic = (n, extra='') => `<svg class="ico" ${extra} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
@@ -202,7 +203,7 @@ function matchesOf(s){
 }
 const allMatches = () => arr(S.matches).sort((a,b) => (a.date||'').localeCompare(b.date||'') || (a.savedAt||0) - (b.savedAt||0));
 const sideOf = (m, k) => (m.teamA?.players||[]).includes(k) ? 'A' : (m.teamB?.players||[]).includes(k) ? 'B' : null;
-function blank(){ return { pts:0, played:0, wins:0, draws:0, losses:0, goals:0, assists:0, mvp:0, yellow:0, red:0, captained:0, form:[] }; }
+function blank(){ return { pts:0, played:0, wins:0, draws:0, losses:0, goals:0, assists:0, mvp:0, yellow:0, red:0, captained:0, conceded:0, clean:0, form:[] }; }
 function addMatch(st, m, k){
   const side = sideOf(m, k); if (!side) return;
   st.played++;
@@ -210,6 +211,7 @@ function addMatch(st, m, k){
   else if (m.winner === side){ st.wins++; st.pts += 3; st.form.push('V'); }
   else { st.losses++; st.form.push('D'); }
   st.goals += +(m.goalScorers?.[k] || 0);
+  const against = +(side === 'A' ? m.scoreB : m.scoreA) || 0; st.conceded += against; if (!against) st.clean++;  // para porteros
   st.assists += +(m.assists?.[k] || 0);
   st.yellow += +(m.yellowCards?.[k] || 0);
   st.red += +(m.redCards?.[k] || 0);
@@ -253,7 +255,10 @@ const backupOld = () => !S.config.lastBackup || (Date.now() - dt(S.config.lastBa
 // Media del cromo (pública): solo con resultados reales, sin el nivel secreto del admin
 function ovr(k){
   const c = career(k), n = c.played; if (!n) return 60;
-  const ppg = c.pts / n, perf = ppg + Math.min(.6, c.goals / n * .25) + Math.min(.25, c.assists / n * .15) + Math.min(.3, c.mvp / n * 1.2);
+  const gk = (person(k).pos || '') === 'Portero', ppg = c.pts / n;
+  const perf = ppg + Math.min(.3, c.mvp / n * 1.2) + (gk
+    ? Math.min(.6, Math.max(0, (3 - c.conceded / n) * .2)) + Math.min(.3, c.clean / n * .9)   // portero: encajar poco y porterías a cero
+    : Math.min(.6, c.goals / n * .25) + Math.min(.25, c.assists / n * .15));
   const r = (1.5 * 3 + perf * n) / (3 + n);
   return Math.max(45, Math.min(99, Math.round(52 + r * 14)));
 }
@@ -271,8 +276,8 @@ function futCard(p, big=false){
     <div class="fut-ph">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="ini">${esc(ini)}</div>`}</div>
     <div class="fut-name">${esc(p.name)}</div>
     <div class="fut-at">
-      <div><b>${st.pts}</b>PTS</div><div><b>${car.goals}</b>GOL</div>
-      <div><b>${car.played}</b>PJ</div><div><b>${car.assists}</b>ASI</div>
+      <div><b>${st.pts}</b>PTS</div>${p.pos === 'Portero' ? `<div><b>${car.conceded}</b>ENC</div>` : `<div><b>${car.goals}</b>GOL</div>`}
+      <div><b>${car.played}</b>PJ</div>${p.pos === 'Portero' ? `<div><b>${car.clean}</b>P0</div>` : `<div><b>${car.assists}</b>ASI</div>`}
       <div><b>${pv}</b>%V</div><div><b>${car.mvp}</b>MVP</div></div>
     ${(p.lesionado || p.sancionado || streak(k, act) >= 3) ? `<div class="fut-st">${p.lesionado ? '🤕' : ''}${p.sancionado ? '🟥' : ''}${streak(k, act) >= 3 ? '🔥' : ''}</div>` : ''}
   </div>`;
@@ -1084,7 +1089,7 @@ PAGES.clasificacion = () => {
   const opts = seasons.map(x => `<option value="${esc(x._key)}" ${s?._key===x._key?'selected':''}>${esc(x.name)}${x.endDate?'':' (en curso)'}</option>`).join('')
     + (legacy || !seasons.length ? `<option value="-" ${!s?'selected':''}>Sin temporada</option>` : '');
   let h = `<div class="h1">Clasificación <select class="sel" style="margin-left:auto" data-change="rankSeason">${opts}</select></div>
-    <div class="tabs">${[['puntos','trophy','Puntos'],['goles','ball','Goles'],['asist','assist','Asist.'],['mvp','star','MVP']].map(([k,i,l]) => `<button class="${UI.rankTab===k?'on':''}" data-act="rtab" data-arg="${k}">${ic(i)} ${l}</button>`).join('')}</div>`;
+    <div class="tabs">${[['puntos','trophy','Puntos'],['goles','ball','Goles'],['asist','assist','Asist.'],['mvp','star','MVP'],['zamora','glove','Zamora']].map(([k,i,l]) => `<button class="${UI.rankTab===k?'on':''}" data-act="rtab" data-arg="${k}">${ic(i)} ${l}</button>`).join('')}</div>`;
   const t = table(s);
   if (!t.length) return h + `<div class="empty"><div class="i">🏁</div><p>Aún no hay partidos ${s ? 'en ' + esc(s.name) : ''}.</p></div>`;
   if (UI.rankTab === 'puntos'){
@@ -1099,6 +1104,13 @@ PAGES.clasificacion = () => {
       </tbody></table></div>
       <div class="mu tiny center" style="margin:-4px 0 12px">Victoria 3 · Empate 1 · Derrota 0 · <span class="fdot V" style="display:inline-block"></span><span class="fdot E" style="display:inline-block;margin:0 2px"></span><span class="fdot D" style="display:inline-block"></span> últimos 5 · ▲▼ puestos desde la jornada anterior</div>
       ${evolutionChart(s, t)}`;
+  } else if (UI.rankTab === 'zamora'){
+    // Trofeo Zamora: el portero menos goleado (por partido)
+    const gks = t.filter(p => p.pos === 'Portero' && p.played > 0).sort((a,b) => a.conceded / a.played - b.conceded / b.played || b.clean - a.clean || b.played - a.played);
+    h += `<p class="tiny mu" style="margin:-4px 0 10px">El portero menos goleado: goles encajados por partido.</p>` + (gks.length ? gks.map((p,i) => `<div class="rk" data-act="profile" data-arg="${esc(p._key)}"><span class="p" style="${i<3?'color:var(--gold)':''}">${i+1}</span>${ava(p,36)}
+      <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${inv(p._key)}<div class="tiny mu">${p.played} partidos · ${p.conceded} encajados · ${p.clean} a cero</div></div>
+      <div class="center"><div class="v">${(p.conceded / p.played).toFixed(1)}</div><div class="tiny mu">🧤 por partido</div></div></div>`).join('')
+      : `<div class="empty"><div class="i">🧤</div><p>Todavía no ha jugado ningún portero.<br><span class="tiny">Los porteros son los jugadores con posición “Portero” en su ficha.</span></p></div>`);
   } else {
     const f = { goles:['goals','goles','⚽'], asist:['assists','asist.','🅰️'], mvp:['mvp','MVPs','⭐'] }[UI.rankTab];
     const list = [...t].filter(p => p[f[0]] > 0).sort((a,b) => b[f[0]] - a[f[0]] || a.played - b.played);
@@ -1216,9 +1228,9 @@ ACT.profile = k => {
     <div class="grid3">
       <div class="stat"><div class="v gold">${cnt(st.pts)}</div><div class="l">Puntos</div></div>
       <div class="stat"><div class="v">${cnt(st.played)}</div><div class="l">Jugados</div></div>
-      <div class="stat"><div class="v ok">${cnt(st.goals)}</div><div class="l">Goles</div></div>
+      ${p.pos === 'Portero' ? `<div class="stat"><div class="v" style="color:var(--bad)">${cnt(st.conceded)}</div><div class="l">Encajados</div></div>` : `<div class="stat"><div class="v ok">${cnt(st.goals)}</div><div class="l">Goles</div></div>`}
       <div class="stat"><div class="v">${st.wins}-${st.draws}-${st.losses}</div><div class="l">V-E-D</div></div>
-      <div class="stat"><div class="v">${cnt(st.assists)}</div><div class="l">Asist.</div></div>
+      ${p.pos === 'Portero' ? `<div class="stat"><div class="v ok">${cnt(st.clean)}</div><div class="l">A cero</div></div>` : `<div class="stat"><div class="v">${cnt(st.assists)}</div><div class="l">Asist.</div></div>`}
       <div class="stat"><div class="v gold">${cnt(st.mvp)}</div><div class="l">MVP</div></div>
     </div>
     ${st.form.length ? `<div style="display:flex;align-items:center;gap:6px;margin-top:12px" class="small mu">Últimos partidos: ${st.form.slice(-5).map(r => `<span class="bdg ${r==='V'?'ok':r==='E'?'warn':'no'}">${r}</span>`).join('')}</div>` : ''}
@@ -1355,7 +1367,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v17<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v18<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }

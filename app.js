@@ -431,7 +431,7 @@ PAGES.inicio = () => {
     <div class="poster-bg ${S.config.heroPhoto ? '' : 'stripes'}" ${S.config.heroPhoto ? `style="background-image:url('${esc(S.config.heroPhoto)}')"` : ''}></div>
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
-      <div class="poster-club"><img src="/logo.jpg?v=25" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
+      <div class="poster-club"><img src="/logo.jpg?v=26" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
       <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
       <div class="poster-vs">
         <div class="pteam"><div class="pshirt">${shirt(PA.color)}</div><b>${esc(PA.name)}</b><small>${am?.scheduled ? plural(PA.players.length,'convocado') : ''}</small></div>
@@ -614,7 +614,7 @@ async function resultCanvas(m){
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 200, 10, W/2, 200, 560); g.addColorStop(0, 'rgba(245,194,43,.28)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // escudo
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=25'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=26'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 175, 112, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-112, 63, 224, 224); x.restore();
     x.lineWidth = 9; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 175, 114, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -657,7 +657,7 @@ async function seasonCanvas(s){
   let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.6, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 470, 10, W/2, 470, 520); g.addColorStop(0, 'rgba(245,194,43,.35)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=25'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=26'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 140, 84, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-84, 56, 168, 168); x.restore();
     x.lineWidth = 7; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 140, 86, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center';
@@ -1437,7 +1437,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v25<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v26<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -1534,40 +1534,25 @@ PAGES.estadisticas = () => {
 ACT.stScope = k => { UI.statsScope = k; render(true); };
 
 // ── Normas de la peña (texto que edita el admin; {dia}, {hora}, {cuota} se rellenan solos)
-const NORMAS_DEFAULT = `## ⏰ Puntualidad
-- El partido es el {dia} a las {hora}. Hay que estar en el campo 10 minutos antes, cambiado y listo.
-- Quien llegue tarde entra al banquillo hasta el siguiente cambio.
-- Si vas a llegar tarde, avisa en el grupo.
+const NORMAS_DEFAULT = `## 🏛️ La directiva
+- La directiva tiene pleno dominio para actuar.
+- Ante la falta de actividad de cualquier miembro se podrá rescindir su contrato.
 
-## ✋ Convocatoria
-- La convocatoria se publica en la web. Mira los equipos antes de ir.
-- Si estás convocado y no puedes venir, avisa como muy tarde el día antes.
-- Quien falte dos veces sin avisar pierde la preferencia la semana siguiente.
-- Se puede traer un invitado avisando antes al administrador.
+## 💰 Cuota
+- La cuota es de 140 €, dividida en dos pagos: septiembre y enero.
 
-## 💰 Cuotas
-- La cuota es de {cuota} € y se paga al empezar cada periodo.
-- Con lo recaudado se paga el campo, los balones, los petos y la cena de fin de temporada.
-- Si vas tarde con la cuota, el administrador te lo recordará por WhatsApp.
+## 📋 La lista
+- La lista se pone el lunes en el grupo. Fecha máxima para apuntarse: el miércoles por la mañana.
+- Es obligatorio apuntarse en la lista, ya sea en altas o en bajas. Si no: multa de 5 € y no se puede asistir la semana siguiente.
+- Quitarse de la lista el jueves: multa de 5 €.
+- No asistir estando apuntado: multa de 20 € y dos semanas de sanción.
 
-## ⚽ En el campo
-- Los equipos los hace la app para que estén igualados. No se discuten 😉
-- Cada uno lleva su peto: {equipoA} o {equipoB}.
-- Se juega limpio: nada de entradas fuertes. Somos amigos y el lunes se trabaja.
-- Las discusiones se arreglan en el tercer tiempo, no en el campo.
+## ⏰ Puntualidad
+- A las 20:55 h hay que estar cambiado y en el campo.
+- Llegar tarde: multa de 5 €. Se abona antes de poner la siguiente lista; si no se abona, no podrá apuntarse.
 
-## 🟨 Tarjetas
-- Protestar, insultar o jugar sucio se paga con tarjeta.
-- Dos amarillas en el mismo partido son roja: fuera hasta el siguiente cambio.
-- Una roja directa supone sanción para el siguiente partido.
-
-## 🍺 Tercer tiempo
-- Al terminar, todos al bar. Es tan obligatorio como el partido.
-- El MVP elige la primera ronda… y el que más perdió la paga 🍻
-
-## 🏆 Temporada
-- La victoria vale 3 puntos, el empate 1 y la derrota 0.
-- Al final de la temporada se premia al campeón, al pichichi y al jugador con más MVP.`;
+## 👕 Equipación
+- No traer las camisetas de la peña: multa de 3 €.`;
 function normasHtml(txt){
   const c = cfg(), fill = t => t.replace(/\{dia\}/g, DAYS[c.day]).replace(/\{hora\}/g, c.time).replace(/\{cuota\}/g, String(c.cuota).replace('.', ','))
     .replace(/\{equipoA\}/g, c.teamA.name).replace(/\{equipoB\}/g, c.teamB.name);
@@ -1593,8 +1578,8 @@ ACT.shareNormas = () => { const c = cfg(); wa(`📜 *Normas de la ${c.name}*\n\n
 ACT.editNormas = needAdmin(() => {
   const b = openSheet('✏️ Editar normas', `<p class="mu small" style="margin-bottom:10px">Cada título empieza por <b>##</b> y cada norma por <b>-</b>. Puedes usar {dia}, {hora}, {cuota}, {equipoA} y {equipoB} y se rellenan solos con los ajustes.</p>
     <textarea class="inp" id="nm-t" style="min-height:50vh;font-size:14px;font-family:ui-monospace,Menlo,monospace">${esc(S.config.normas || NORMAS_DEFAULT)}</textarea>
-    <div class="row2" style="margin-top:10px"><button class="btn ghost" id="nm-reset">↺ Las de ejemplo</button><button class="btn primary" id="nm-save">💾 Guardar</button></div>`);
-  $('#nm-reset', b).onclick = () => { $('#nm-t', b).value = NORMAS_DEFAULT; toast('Puestas las normas de ejemplo. Pulsa Guardar para confirmar'); };
+    <div class="row2" style="margin-top:10px"><button class="btn ghost" id="nm-reset">↺ Las originales</button><button class="btn primary" id="nm-save">💾 Guardar</button></div>`);
+  $('#nm-reset', b).onclick = () => { $('#nm-t', b).value = NORMAS_DEFAULT; toast('Puestas las normas originales. Pulsa Guardar para confirmar'); };
   $('#nm-save', b).onclick = async () => { await update(ref(db, 'config'), { normas: $('#nm-t', b).value.trim() || null, normasFecha: today() }); closeSheet(); toast('✅ Normas guardadas'); };
 });
 
@@ -2289,7 +2274,7 @@ async function baseCanvas(W, H){
 }
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 function glowAt(x, cx, cy, r, a = .3){ const g = x.createRadialGradient(cx, cy, 10, cx, cy, r); g.addColorStop(0, `rgba(245,194,43,${a})`); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=25'); if (!img) return;
+async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=26'); if (!img) return;
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore();
   x.lineWidth = Math.max(4, r / 14); x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.stroke(); }
 async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){

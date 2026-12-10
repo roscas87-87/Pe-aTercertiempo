@@ -18,7 +18,7 @@ const db = getDatabase(initializeApp({
 }));
 
 // ── ESTADO ──────────────────────────────────────────────────────
-const S = { config:{}, players:{}, guests:{}, matches:{}, activeMatch:null, seasons:{}, events:{}, news:{}, caja:{} };
+const S = { config:{}, players:{}, guests:{}, matches:{}, activeMatch:null, seasons:{}, events:{}, news:{}, caja:{}, sponsors:{} };
 const loaded = new Set();
 let IS_ADMIN = false;
 const UI = {
@@ -303,7 +303,7 @@ const BADGES = [
 // ════════════════════════════════════════════════════════════════
 //  FIREBASE · escucha de datos
 // ════════════════════════════════════════════════════════════════
-['config','players','guests','matches','activeMatch','seasons','events','news','caja'].forEach(path => {
+['config','players','guests','matches','activeMatch','seasons','events','news','caja','sponsors'].forEach(path => {
   onValue(ref(db, path), snap => {
     S[path] = snap.val() ?? (path === 'activeMatch' ? null : {});
     loaded.add(path); clearMemo();
@@ -353,7 +353,7 @@ function openLogin(){
 //  RENDER / NAVEGACIÓN
 // ════════════════════════════════════════════════════════════════
 const PAGES = {};
-const SUBPAGES = ['calendario','noticias','caja','temporadas','muro','ajustes','estadisticas','normas','fama','resumen'];
+const SUBPAGES = ['calendario','noticias','caja','temporadas','muro','ajustes','estadisticas','normas','fama','resumen','patrocinadores'];
 function route(){
   const p = (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[0];
   UI.page = PAGES[p] ? p : 'inicio';
@@ -431,11 +431,11 @@ PAGES.inicio = () => {
     <div class="poster-bg ${S.config.heroPhoto ? '' : 'stripes'}" ${S.config.heroPhoto ? `style="background-image:url('${esc(S.config.heroPhoto)}')"` : ''}></div>
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
-      <div class="poster-club"><img src="/logo.jpg?v=23" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
+      <div class="poster-club"><img src="/logo.jpg?v=25" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
       <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
       <div class="poster-vs">
         <div class="pteam"><div class="pshirt">${shirt(PA.color)}</div><b>${esc(PA.name)}</b><small>${am?.scheduled ? plural(PA.players.length,'convocado') : ''}</small></div>
-        <div class="pvs">${live ? '' : 'VS'}</div>
+        <div class="pvs">${live ? '' : 'VS'}${am?.scheduled && !live ? (() => { const pa = winProb(PA.players, PB.players); return pa == null ? '' : `<div class="pvs-p">🔮 ${Math.round(pa*100)}–${100-Math.round(pa*100)}</div>`; })() : ''}</div>
         <div class="pteam"><div class="pshirt">${shirt(PB.color)}</div><b>${esc(PB.name)}</b><small>${am?.scheduled ? plural(PB.players.length,'convocado') : ''}</small></div>
       </div>
       ${live ? `<div class="poster-live"><span class="live"><i></i></span><div class="res">${am.scoreA || 0}<span>–</span>${am.scoreB || 0}</div><span class="tv-clock" style="font-size:20px;min-width:70px" data-timer="${am.startedAt || ''}">--:--</span></div>`
@@ -485,6 +485,7 @@ PAGES.inicio = () => {
         <div style="font-family:var(--fd);font-size:40px;color:var(--bad);line-height:1">${pend.length}</div>
         <div style="flex:1"><b>${pend.length === 1 ? 'jugador pendiente' : 'jugadores pendientes'} de pagar</b><div class="mu small">Cuota de ${c.cuota} € · Ver caja →</div></div></div></div>`
     : `<div class="alert ok">✅ ¡Todos al día con la cuota!</div>`);
+  h += sponsorsHome();
   h += `<div class="foot">⚽ ${esc(c.name)} · Datos en tiempo real</div>`;
   return h;
 };
@@ -556,6 +557,7 @@ ACT.matchDetail = k => {
     <div class="board">${scoreLine(m)}</div>
     ${m.mvp ? `<div class="alert info">⭐ <span>MVP: <b>${esc(pName(m.mvp))}</b></span></div>` : ''}
     ${m.nota ? `<div class="card small" style="line-height:1.55">📝 ${esc(m.nota)}</div>` : ''}
+    ${m.pred != null ? (() => { const v = predVerdict(m); return `<div class="alert ${v.ok ? 'ok' : 'info'}">🔮 <span>Pronóstico: <b>${esc(A.name)} ${Math.round(m.pred*100)}%</b> · <b>${esc(B.name)} ${100-Math.round(m.pred*100)}%</b><br><span class="tiny">${v.txt}</span></span></div>`; })() : ''}
     ${Object.values(m.events || {}).length ? `<div class="tv" style="margin-bottom:12px"><div class="tv-ev" style="padding-top:12px">${Object.values(m.events).map(e => `<div><span class="mn">${e.min ? e.min + "'" : '·'}</span><span class="cb" style="background:${esc(e.side === 'A' ? A.color : B.color)}"></span>⚽ <b>${esc(e.k ? pName(e.k) : 'Gol')}</b>${e.a ? `<span class="mu tiny">asist. ${esc(pName(e.a))}</span>` : ''}</div>`).join('')}</div></div>` : ''}
     <div class="grid2">
       <div class="teamcol"><h4><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${esc(A.color)}"></span>${esc(A.name)}</h4>${plist(A)}</div>
@@ -612,7 +614,7 @@ async function resultCanvas(m){
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 200, 10, W/2, 200, 560); g.addColorStop(0, 'rgba(245,194,43,.28)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // escudo
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=23'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=25'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 175, 112, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-112, 63, 224, 224); x.restore();
     x.lineWidth = 9; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 175, 114, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -642,9 +644,9 @@ async function resultCanvas(m){
   if (m.mvp){ rrect(x, W/2-300, y-52, 600, 74, 37, 'rgba(245,194,43,.16)', 'rgba(245,194,43,.55)');
     x.fillStyle = '#f5c22b'; x.font = `800 36px ${FB}`; x.fillText(`⭐ MVP: ${pName(m.mvp)}`, W/2, y-4, 560); y += 70; }
   const t = table(s).slice(0, 3);
-  if (t.length && y < 1290){ x.fillStyle = '#e9dcdf'; x.font = `600 30px ${FB}`;
+  if (t.length && y < (hasSponsors() ? 1220 : 1290)){ x.fillStyle = '#e9dcdf'; x.font = `600 30px ${FB}`;
     x.fillText(t.map((p,i) => `${['🥇','🥈','🥉'][i]} ${p.name} ${p.pts}`).join('    '), W/2, y + 10, W-100); }
-  x.fillStyle = 'rgba(255,255,255,.4)'; x.font = `600 24px ${FB}`; x.fillText(location.host || '3tiemposfc.es', W/2, H-28);
+  await footAt(x, W, H);
   return cv;
 }
 async function seasonCanvas(s){
@@ -655,7 +657,7 @@ async function seasonCanvas(s){
   let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.6, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 470, 10, W/2, 470, 520); g.addColorStop(0, 'rgba(245,194,43,.35)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=23'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=25'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 140, 84, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-84, 56, 168, 168); x.restore();
     x.lineWidth = 7; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 140, 86, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center';
@@ -776,7 +778,7 @@ function builderView(){
         <button class="${cap===k?'capon':''}" data-act="bCap" data-arg="${side}|${esc(k)}" title="Capitán">C</button>
         <button data-act="bMove" data-arg="${esc(k)}" title="Cambiar de equipo">⇄</button></div>`).join('')}</div>`; };
     h += `<div class="h2">Equipos</div>
-      <div class="balance"><span>${Math.round(sa/tot*100)}%</span><div class="bar"><div style="width:${sa/tot*100}%;background:${esc(c.teamA.color)}"></div><div style="flex:1;background:${esc(c.teamB.color)}"></div></div><span>${Math.round(sb/tot*100)}%</span></div>
+      ${predBar(b.A, b.B, c.teamA, c.teamB)}
       ${(() => { const avg = T => { const v = T.map(k => +person(k).nivel).filter(Boolean); return v.length ? (v.reduce((a,b) => a+b, 0) / v.length).toFixed(1) : '–'; };
         const d = Math.abs(sa - sb) / tot * 100;
         return `<div class="tiny mu center" style="margin:-4px 0 10px">Fuerza ${d < 4 ? '<b class="ok">muy igualada</b>' : d < 10 ? '<b class="gold">bastante igualada</b>' : '<b style="color:var(--bad)">desigual: prueba 🔄 Rehacer o mueve a alguien</b>'} · Nivel medio ★ ${avg(b.A)} vs ★ ${avg(b.B)}</div>`; })()}
@@ -974,7 +976,8 @@ function scheduledView(m){
       ${IS_ADMIN ? `<button class="${T.captain===k?'capon':''}" data-act="schCap" data-arg="${side}|${esc(k)}" title="Capitán">C</button><button data-act="schMove" data-arg="${esc(k)}" title="Cambiar de equipo">⇄</button>` : ''}</div>`).join('')}</div>`;
   return `<div class="board center"><span class="bdg warn">📅 Próximo partido</span>
       <div style="font-family:var(--fd);font-size:32px;letter-spacing:1px;margin-top:10px" class="cap">${fDay(m.date)}</div>
-      <div class="mu small">${esc(m.time || cfg().time)} · ${plural(n,'convocado')}</div></div>
+      <div class="mu small">${esc(m.time || cfg().time)} · ${plural(n,'convocado')}</div>
+      <div style="margin-top:12px;text-align:left">${predBar(A.players, B.players, A, B)}</div></div>
     ${IS_ADMIN ? `<div class="stack" style="margin-bottom:12px">
       <button class="btn gold full" data-act="liveFinish">🏁 Poner resultado final</button>
       <p class="tiny mu center" style="margin:-2px 0 2px">Al acabar el partido: goles, asistencias, tarjetas, MVP y cambios de última hora.</p>
@@ -1114,6 +1117,7 @@ function matchEditor(mode, m, key){
       const flat = Object.fromEntries(Object.entries(fields).filter(([f]) => !f.includes('/')));
       const rec = { ...base, ...flat, teamA: { name:A.name, color:A.color, players:ed.A, captain: fields['teamA/captain'] }, teamB: { name:B.name, color:B.color, players:ed.B, captain: fields['teamB/captain'] },
         ...(events ? { events } : {}), savedAt: Date.now(), ...(act ? { seasonId: act._key } : {}) };
+      { const pa = winProb(ed.A, ed.B); if (pa != null) rec.pred = Math.round(pa * 100) / 100; }
       if (!rec.nota) delete rec.nota; if (!rec.mvp) delete rec.mvp;
       const upd = { ['matches/' + k]: rec, ...finesUpd(k, rec) }; if (mode === 'finish' || (mode === 'direct' && UI.builder.editing)) upd.activeMatch = null;
       if (act?.roster) [...ed.A, ...ed.B].forEach(p => { if (S.players[p] && !isGuest(p) && !act.roster[p]) upd[`seasons/${act._key}/roster/${p}`] = true; });
@@ -1428,11 +1432,12 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/muro"><span>${ic('medal')}</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/fama"><span>${ic('trophy')}</span><b>Salón de la Fama</b><small>Récords de siempre</small></a>
   <a href="#/resumen"><span>${ic('star')}</span><b>Resumen del año</b><small>El año de cada uno</small></a>
+  <a href="#/patrocinadores"><span>🤝</span><b>Patrocinadores</b><small>Los que nos apoyan</small></a>
   <a href="#/calendario"><span>${ic('cal')}</span><b>Calendario</b><small>Eventos y quedadas</small></a>
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v23<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v25<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -1482,6 +1487,10 @@ PAGES.estadisticas = () => {
       <div style="flex:1"><div style="font-family:var(--fd);font-size:44px;color:${esc(c.teamB.color)}">${bW}</div><div class="tiny mu">VICTORIAS</div></div></div>
       <div class="balance"><div class="bar"><div style="width:${pct(aW,ms.length)}%;background:${esc(c.teamA.color)}"></div><div style="width:${pct(dr,ms.length)}%;background:var(--s3)"></div><div style="flex:1;background:${esc(c.teamB.color)}"></div></div></div>
       <div class="small mu center">${plural(ms.length,'partido')} · ${goals} goles · <b style="color:var(--tx)">${(goals/ms.length).toFixed(1)}</b> por partido</div></div>`;
+  const pm = ms.filter(m => m.pred != null && Math.abs(m.pred - .5) >= .03 && m.winner !== 'draw');
+  if (pm.length >= 2){ const ok = pm.filter(m => predVerdict(m).ok).length;
+    h += `<div class="h2">🔮 El pronóstico</div><div class="card" style="display:flex;align-items:center;gap:14px"><div style="font-family:var(--fd);font-size:44px;color:var(--gold);line-height:1">${pct(ok, pm.length)}%</div>
+      <div class="small">Ha acertado <b>${ok} de ${pm.length}</b> partidos<div class="tiny mu">${ok / pm.length >= .6 ? 'La app sabe de fútbol 🤓' : ok / pm.length >= .45 ? 'Ni tan mal…' : 'Aquí manda el corazón, no la estadística 😅'}</div></div></div>`; }
   // Récords
   const big = [...ms].sort((a,b) => Math.abs(b.scoreA-b.scoreB) - Math.abs(a.scoreA-a.scoreB))[0];
   const most = [...ms].sort((a,b) => (b.scoreA+b.scoreB) - (a.scoreA+a.scoreB))[0];
@@ -2004,7 +2013,7 @@ ACT.savePin = needAdmin(async () => {
   await update(ref(db, 'config'), { adminPinHash: h, adminPin: null }); toast('🔑 PIN cambiado');
 });
 // Copia de seguridad: un archivo .json con todo (menos el PIN) que se puede volver a cargar
-const BACKUP_NODES = ['config','players','guests','matches','activeMatch','seasons','events','news','caja','gallery'];
+const BACKUP_NODES = ['config','players','guests','matches','activeMatch','seasons','events','news','caja','gallery','sponsors'];
 async function downloadBackup(suffix=''){
   const all = (await get(ref(db))).val() || {}, snap = { app:'pena3tiempo', version:1, exportedAt: new Date().toISOString() };
   BACKUP_NODES.forEach(k => { if (all[k] != null) snap[k] = all[k]; });
@@ -2219,6 +2228,7 @@ function cronica(m){
   big.forEach(([k, n]) => gl.push(n >= 4 ? `${N(k)} se salió con ${n} goles 🤯` : n === 3 ? `${N(k)} firmó un hat-trick 🎩` : `${N(k)} hizo doblete`));
   if (rest.length) gl.push(`${big.length ? 'también ' : ''}${rest.length > 1 ? 'marcaron' : 'marcó'} ${listY(rest)}`);
   if (gl.length) out.push(gl.join(', ').replace(/^[a-z]/, x => x.toUpperCase()) + '.');
+  if (m.pred != null && W){ const pw = m.winner === 'A' ? m.pred : 1 - m.pred; if (pw <= .4) out.push(`🔮 ¡Sorpresa! El pronóstico solo le daba un ${Math.round(pw * 100)}% al ${W.name}.`); else if (pw >= .62) out.push(`🔮 Se cumplió el pronóstico: el ${W.name} era favorito (${Math.round(pw * 100)}%).`); }
   if (m.nota) out.push('', `📝 ${m.nota}`);
   const dec = W && d === 1 ? [...evs].reverse().find(e => e.side === m.winner && e.k) : null;
   if (dec) out.push(`El gol decisivo fue de ${N(dec.k)}${dec.min ? ` en el minuto ${dec.min}` : ''}${dec.a ? `, a pase de ${N(dec.a)}` : ''}.`);
@@ -2279,7 +2289,7 @@ async function baseCanvas(W, H){
 }
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 function glowAt(x, cx, cy, r, a = .3){ const g = x.createRadialGradient(cx, cy, 10, cx, cy, r); g.addColorStop(0, `rgba(245,194,43,${a})`); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=23'); if (!img) return;
+async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=25'); if (!img) return;
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore();
   x.lineWidth = Math.max(4, r / 14); x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.stroke(); }
 async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){
@@ -2290,7 +2300,7 @@ async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){
     x.fillText((p.name || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(), cx, cy + r * .06); x.textBaseline = 'alphabetic'; }
   x.restore(); x.lineWidth = Math.max(3, r / 12); x.strokeStyle = ring; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke();
 }
-const footAt = (x, W, H) => { x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.4)'; x.font = `600 24px ${CFB}`; x.fillText(location.host || '3tiemposfc.es', W / 2, H - 30); };
+async function footAt(x, W, H){ if (await sponsorStrip(x, W, H)) return; x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.4)'; x.font = `600 24px ${CFB}`; x.fillText(location.host || '3tiemposfc.es', W / 2, H - 30); }
 async function headAt(x, W, sub){ await logoAt(x, 104, 104, 56); const c = cfg();
   x.textAlign = 'left'; x.fillStyle = '#f5c22b'; x.font = `800 28px ${CFB}`; x.fillText(c.name.toUpperCase(), 186, 96, W - 230);
   x.fillStyle = '#a7959a'; x.font = `600 26px ${CFB}`; x.fillText(sub, 186, 134, W - 230); x.textAlign = 'center'; }
@@ -2317,7 +2327,7 @@ async function mvpCanvas(m){
     [String(+(m.assists?.[k] || 0)), 'ASIST.'], [mine, r === 'V' ? 'VICTORIA' : r === 'E' ? 'EMPATE' : 'DERROTA'], [String(career(k).mvp), 'MVP TOTAL']];
   cells.forEach(([v, l], i) => { const cx = X0 + 75 + i * (cw - 150) / 3; x.fillStyle = ink; x.font = `78px ${CFD}`; x.fillText(v, cx, Y0 + 685); x.font = `800 20px ${CFB}`; x.fillText(l, cx, Y0 + 718); });
   x.fillStyle = 'rgba(43,29,0,.6)'; x.font = `700 24px ${CFB}`; x.fillText(cfg().name.toUpperCase(), W / 2, Y0 + 785, cw - 80);
-  footAt(x, W, H); return cv;
+  await footAt(x, W, H); return cv;
 }
 ACT.mvpImg = async k => { const m = S.matches[k]; if (!m?.mvp) return; toast('🖼️ Preparando la imagen…', 1500);
   await showCanvas(await mvpCanvas({ ...m, _key:k }), '⭐ Jugador de la jornada', `mvp-${m.date || today()}.png`); };
@@ -2352,7 +2362,7 @@ async function tomCanvas(ym){
   const t = teamOfMonth(ym), W = 1080, H = 1350, { cv, x } = await baseCanvas(W, H);
   await headAt(x, W, plural(t.ms.length, 'partido') + ' jugados');
   x.fillStyle = '#fff'; x.font = `104px ${CFD}`; x.fillText('EQUIPO DEL MES', W / 2, 282); x.fillStyle = '#f5c22b'; x.font = `56px ${CFD}`; x.fillText(monthName(ym).toUpperCase(), W / 2, 340);
-  const PX = 70, PY = 380, PW = W - 140, PH = 880;
+  const PX = 70, PY = 380, PW = W - 140, PH = hasSponsors() ? 810 : 880;
   const g = x.createLinearGradient(0, PY, 0, PY + PH); g.addColorStop(0, '#14321c'); g.addColorStop(1, '#0d2414'); rrect(x, PX, PY, PW, PH, 36, g);
   x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,.035)'; for (let i = 0; i < 8; i += 2) x.fillRect(PX, PY + i * PH / 8, PW, PH / 8); x.restore();
   x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 4; x.strokeRect(PX + 30, PY + 30, PW - 60, PH - 60);
@@ -2364,7 +2374,7 @@ async function tomCanvas(ym){
   if (t.gk) spots.push([t.gk, W / 2, PY + PH - 125]);
   for (const [o, cx, cy] of spots){ await faceAt(x, o.k, cx, cy - 18, 66, o === t.best ? '#f5c22b' : 'rgba(255,255,255,.85)');
     rrect(x, cx - 100, cy + 56, 200, 44, 22, 'rgba(0,0,0,.65)'); x.fillStyle = '#fff'; x.font = `800 25px ${CFB}`; x.textAlign = 'center'; x.fillText(pName(o.k), cx, cy + 87, 184); }
-  footAt(x, W, H); return cv;
+  await footAt(x, W, H); return cv;
 }
 ACT.tomImg = async () => { if (!UI.tom) return; toast('🖼️ Preparando la imagen…', 1500); await showCanvas(await tomCanvas(UI.tom), '🌟 Equipo del mes', `equipo-del-mes-${UI.tom}.png`); };
 
@@ -2479,10 +2489,10 @@ async function awardCanvas(s, a){
   if (a.k2){ await faceAt(x, a.k, W / 2 - 170, 740, 175); await faceAt(x, a.k2, W / 2 + 170, 740, 175); } else await faceAt(x, a.k, W / 2, 740, 200);
   x.fillStyle = '#fff'; x.font = `${a.k2 ? 92 : 120}px ${CFD}`; x.fillText(awName(a).toUpperCase(), W / 2, 1070, W - 80);
   x.fillStyle = '#d9c9cc'; x.font = `700 38px ${CFB}`; x.fillText(a.d, W / 2, 1135, W - 100);
-  footAt(x, W, H); return cv;
+  await footAt(x, W, H); return cv;
 }
 async function awardsCanvas(s, aw){
-  const W = 1080, rows = Math.ceil(aw.length / 2), H = Math.max(1350, 360 + rows * 200 + 90), { cv, x } = await baseCanvas(W, H);
+  const W = 1080, rows = Math.ceil(aw.length / 2), H = Math.max(1350, 360 + rows * 200 + 90 + (hasSponsors() ? 80 : 0)), { cv, x } = await baseCanvas(W, H);
   await headAt(x, W, plural(matchesOf(s).length, 'jornada')); x.fillStyle = '#fff'; x.font = `100px ${CFD}`; x.fillText('PREMIOS ' + String(s?.name || '').toUpperCase(), W / 2, 285, W - 70);
   for (let i = 0; i < aw.length; i++){ const a = aw[i], cx = 60 + (i % 2) * 490, cy = 340 + Math.floor(i / 2) * 200;
     rrect(x, cx, cy, 470, 180, 26, a.fun ? 'rgba(226,39,47,.12)' : 'rgba(245,194,43,.1)', a.fun ? 'rgba(226,39,47,.4)' : 'rgba(245,194,43,.4)');
@@ -2491,7 +2501,7 @@ async function awardsCanvas(s, aw){
     x.textAlign = 'left'; x.fillStyle = a.fun ? '#ff8a8f' : '#f5c22b'; x.font = `800 22px ${CFB}`; x.fillText(a.n.toUpperCase(), cx + 160, cy + 56, 295);
     x.fillStyle = '#fff'; x.font = `48px ${CFD}`; x.fillText(awName(a).toUpperCase(), cx + 160, cy + 112, 295);
     x.fillStyle = '#a7959a'; x.font = `600 20px ${CFB}`; x.fillText(a.d, cx + 160, cy + 145, 295); x.textAlign = 'center'; }
-  footAt(x, W, H); return cv;
+  await footAt(x, W, H); return cv;
 }
 ACT.awardImg = async arg => { const [sk, i] = arg.split('|'), s = sk === '-' ? null : seasonObj(sk), a = seasonAwards(s)[+i]; if (!a) return;
   toast('🖼️ Preparando la imagen…', 1500); await showCanvas(await awardCanvas(s, a), `${a.i} ${esc(a.n)}`, `premio-${norm(a.n).replace(/ /g, '-')}.png`); };
@@ -2557,9 +2567,9 @@ async function wrapCanvas(k, y){
   const cells = [[d.mine.length, 'PARTIDOS'], [d.st.wins, 'VICTORIAS'], [d.st.goals, 'GOLES'], [d.st.assists, 'ASIST.'], [d.st.mvp, 'MVP'], [pct(d.st.wins, d.mine.length) + '%', 'GANADOS']];
   cells.forEach(([v, l], i) => { const cx = 100 + (i % 3) * 340, cy = 880 + Math.floor(i / 3) * 190; rrect(x, cx, cy, 300, 165, 28, 'rgba(0,0,0,.4)', 'rgba(245,194,43,.35)');
     x.fillStyle = i === 0 || i === 4 ? '#f5c22b' : '#fff'; x.font = `96px ${CFD}`; x.fillText(String(v), cx + 150, cy + 100); x.fillStyle = '#a7959a'; x.font = `800 24px ${CFB}`; x.fillText(l, cx + 150, cy + 140); });
-  let yy = 1310; for (const [i, t, v, s] of wrapLines(k, d).slice(0, 5)){ x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = `52px ${CFB}`; x.fillText(i, 110, yy + 10);
+  let yy = 1310; for (const [i, t, v, s] of wrapLines(k, d).slice(0, hasSponsors() ? 4 : 5)){ x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = `52px ${CFB}`; x.fillText(i, 110, yy + 10);
     x.fillStyle = '#a7959a'; x.font = `800 24px ${CFB}`; x.fillText(t.toUpperCase(), 200, yy - 22); x.fillStyle = '#fff'; x.font = `700 40px ${CFB}`; x.fillText(`${v}  ·  ${s}`, 200, yy + 24, W - 300); yy += 108; }
-  x.textAlign = 'center'; footAt(x, W, H); return cv;
+  x.textAlign = 'center'; await footAt(x, W, H); return cv;
 }
 ACT.wrapImg = async arg => { const [k, y] = arg.split('|'); toast('🖼️ Preparando la imagen…', 1500); await showCanvas(await wrapCanvas(k, y), `🎁 ${esc(pName(k))} · ${y}`, `${norm(pName(k)).replace(/ /g, '-')}-${y}.png`); };
 
@@ -2598,7 +2608,8 @@ async function lineupCanvas(m){
   const wa_ = x.measureText(la).width + 44, wb = x.measureText(lb).width + 44, gap = 20, lx = (W - wa_ - wb - gap) / 2;
   rrect(x, lx, 268, wa_, 40, 20, A.color); rrect(x, lx + wa_ + gap, 268, wb, 40, 20, B.color);
   x.fillStyle = '#111'; x.fillText(la, lx + wa_ / 2, 297); x.fillText(lb, lx + wa_ + gap + wb / 2, 297);
-  const PX = 50, PY = 324, PW = W - 100, PH = m.bajas?.length ? 930 : 966;
+  { const pa = winProb(A.players, B.players); if (pa != null){ const p1 = Math.round(pa * 100); x.font = `700 22px ${CFB}`; x.fillStyle = '#f5c22b'; x.textAlign = 'right'; x.fillText(`🔮 ${p1}% – ${100 - p1}%`, W - 60, 297); x.textAlign = 'center'; } }
+  const PX = 50, PY = 324, PW = W - 100, PH = (m.bajas?.length ? 930 : 966) - (hasSponsors() ? 74 : 0);
   const g = x.createLinearGradient(0, PY, 0, PY + PH); g.addColorStop(0, '#14532d'); g.addColorStop(1, '#0f3d22'); rrect(x, PX, PY, PW, PH, 30, g);
   x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,.035)'; for (let i = 0; i < 10; i += 2) x.fillRect(PX, PY + i * PH / 10, PW, PH / 10); x.restore();
   x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 4; x.strokeRect(PX + 24, PY + 24, PW - 48, PH - 48);
@@ -2614,7 +2625,7 @@ async function lineupCanvas(m){
         rrect(x, cx - w / 2, y + 30, w, 34, 17, 'rgba(0,0,0,.65)'); x.fillStyle = '#fff'; x.fillText(nm, cx, y + 55, 184); } } };
   await half(A, true); await half(B, false);
   if (m.bajas?.length){ x.fillStyle = '#ff8a8f'; x.font = `700 26px ${CFB}`; x.textAlign = 'center'; x.fillText('❌ Bajas: ' + m.bajas.join(', '), W / 2, PY + PH + 38, W - 90); }
-  footAt(x, W, H); return cv;
+  await footAt(x, W, H); return cv;
 }
 ACT.lineupImg = async () => { const m = S.activeMatch; if (!m) return; toast('🖼️ Preparando la imagen…', 1500);
   await showCanvas(await lineupCanvas(m), '📋 Alineación', `alineacion-${m.date || today()}.png`); };
@@ -2656,6 +2667,99 @@ ACT.himnoUp = needAdmin(() => {
   inp.click();
 });
 ACT.himnoDel = needAdmin(() => confirmBox('¿Quitar la música de la portada?', 'Quitar', async () => { musicStop(false); MUSIC.audio = null; await dbUpdate({ 'media/himno': null, 'config/himno': null }); toast('Música quitada'); }));
+
+
+// ── Pronóstico: probabilidad de que gane el equipo A según la fuerza (nivel + resultados) de cada uno
+function winProb(aKeys, bKeys){
+  if (!aKeys?.length || !bKeys?.length) return null;
+  const sa = aKeys.reduce((t,k) => t + rating(k), 0), sb = bKeys.reduce((t,k) => t + rating(k), 0);
+  const d = (sa - sb) / Math.max(1, (aKeys.length + bKeys.length) / 2);        // diferencia por jugador (escala puntos/partido)
+  return Math.max(.15, Math.min(.85, 1 / (1 + Math.exp(-d * 6))));
+}
+function predBar(aKeys, bKeys, TA, TB){
+  const pa = winProb(aKeys, bKeys); if (pa == null) return '';
+  const a = Math.round(pa * 100), b = 100 - a, fav = Math.abs(a - 50) < 4 ? null : a > b ? TA : TB;
+  return `<div class="pred"><div class="pred-h"><span>🔮 Pronóstico</span><b>${fav ? `Favorito: <span style="color:${esc(fav.color)}">${esc(fav.name)}</span>` : 'Partido igualado'}</b></div>
+    <div class="balance" style="margin:6px 0 0"><span style="color:${esc(TA.color)}">${a}%</span><div class="bar"><div style="width:${a}%;background:${esc(TA.color)}"></div><div style="flex:1;background:${esc(TB.color)}"></div></div><span style="color:${esc(TB.color)}">${b}%</span></div></div>`;
+}
+function predVerdict(m){
+  const pa = m.pred, fav = Math.abs(pa - .5) < .03 ? null : pa > .5 ? 'A' : 'B', A = teamInfo(m,'A'), B = teamInfo(m,'B');
+  if (m.winner === 'draw') return { ok:false, txt:'⚖️ Empate: nadie se mojó tanto' };
+  if (!fav) return { ok:false, txt:'Estaba igualado y cayó del lado del ' + esc((m.winner === 'A' ? A : B).name) };
+  return fav === m.winner ? { ok:true, txt:'✅ Acertó: ganó el favorito' } : { ok:false, txt:'😱 ¡Sorpresa! Ganó el que no era favorito' };
+}
+
+
+// ── PATROCINADORES ──────────────────────────────────────────────
+const sponsorsList = () => Object.entries(S.sponsors || {}).map(([k, v]) => ({ ...v, _key:k })).filter(x => x.logo).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.createdAt || 0) - (b.createdAt || 0));
+const hasSponsors = () => sponsorsList().length > 0;
+const spLink = u => !u ? '' : /^https?:\/\//i.test(u) ? u : 'https://' + u.replace(/^@/, 'instagram.com/');
+function sponsorsHome(){
+  const sp = sponsorsList(); if (!sp.length) return IS_ADMIN ? `<div class="h2">🤝 Patrocinadores</div><div class="card tap center" data-act="go" data-arg="patrocinadores"><span class="mu small">Aún no hay patrocinadores. <b style="color:var(--gold)">Añadir →</b></span></div>` : '';
+  return `<div class="h2">🤝 Nos patrocinan<button class="more" data-act="go" data-arg="patrocinadores">Ver →</button></div>
+    <div class="sp-strip">${sp.map(x => `<button class="sp-tile" data-act="sponsor" data-arg="${esc(x._key)}" title="${esc(x.name)}"><img src="${esc(x.logo)}" alt="${esc(x.name)}" loading="lazy"></button>`).join('')}</div>`;
+}
+PAGES.patrocinadores = () => {
+  const sp = sponsorsList();
+  let h = `<div class="h1">Patrocinadores${IS_ADMIN ? `<button class="btn primary sm" style="margin-left:auto" data-act="sponsorEdit">➕ Añadir</button>` : ''}</div>
+    <p class="mu small" style="margin:-6px 0 14px">Gracias a ellos la peña sigue rodando. ¡Apoyadles! 🍻</p>`;
+  if (!sp.length) return h + `<div class="empty"><div class="i">🤝</div><p>${IS_ADMIN ? 'Añade el primer patrocinador con su logo.' : 'Aún no hay patrocinadores.'}</p></div>`;
+  return h + `<div class="sp-grid">${sp.map((x, i) => `<div class="sp-card" data-act="sponsor" data-arg="${esc(x._key)}">
+      <div class="sp-logo"><img src="${esc(x.logo)}" alt="${esc(x.name)}" loading="lazy"></div>
+      <div class="sp-name">${esc(x.name)}</div>${x.desc ? `<div class="tiny mu">${esc(x.desc)}</div>` : ''}
+      ${IS_ADMIN ? `<div class="sp-adm">${i ? `<button data-act="sponsorMove" data-arg="${esc(x._key)}|-1">◀</button>` : ''}<button data-act="sponsorEdit" data-arg="${esc(x._key)}">✏️</button>${i < sp.length - 1 ? `<button data-act="sponsorMove" data-arg="${esc(x._key)}|1">▶</button>` : ''}</div>` : ''}</div>`).join('')}</div>
+    ${IS_ADMIN ? '<p class="tiny mu center" style="margin-top:12px">Los logos salen en la portada y al pie de todas las imágenes que mandáis al grupo.</p>' : ''}`;
+};
+ACT.sponsor = k => { const x = S.sponsors?.[k]; if (!x) return; const url = spLink(x.url), tel = String(x.tel || '').replace(/[^\d+]/g, '');
+  openSheet('', `<div class="center"><div class="sp-logo big"><img src="${esc(x.logo)}" alt=""></div>
+    <div style="font-family:var(--fd);font-size:30px;margin-top:12px">${esc(x.name)}</div>${x.desc ? `<div class="mu small">${esc(x.desc)}</div>` : ''}
+    <p class="small" style="margin:12px 0 16px;color:var(--gold)">🤝 Patrocinador de ${esc(cfg().name)}</p></div>
+    <div class="stack">${url ? `<a class="btn primary full" href="${esc(url)}" target="_blank" rel="noopener">🌐 ${/instagram/i.test(url) ? 'Ver su Instagram' : 'Ver su web'}</a>` : ''}
+      ${tel ? `<a class="btn ghost full" href="tel:${esc(tel)}">📞 Llamar</a>` : ''}
+      ${x.addr ? `<a class="btn ghost full" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.addr)}" target="_blank" rel="noopener">📍 Cómo llegar</a>` : ''}</div>`);
+  $('.sheet:last-of-type .sheet-t')?.remove(); };
+// Logo: se ajusta a 400 px sobre fondo blanco (los PNG transparentes no se ponen negros)
+function resizeLogo(file){ return new Promise((res, rej) => { const r = new FileReader();
+  r.onload = ev => { const img = new Image(); img.onload = () => { const k = Math.min(1, 400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    res(c.toDataURL('image/jpeg', .9)); }; img.onerror = rej; img.src = ev.target.result; };
+  r.onerror = rej; r.readAsDataURL(file); }); }
+ACT.sponsorEdit = needAdmin(k => {
+  const x = (k && S.sponsors?.[k]) || {}; let logo = x.logo || '';
+  const b = openSheet(k ? '✏️ Editar patrocinador' : '🤝 Nuevo patrocinador', `
+    <div class="sp-logo big" id="sp-prev" style="cursor:pointer">${logo ? `<img src="${esc(logo)}" alt="">` : '<span class="mu small">📷 Toca para subir el logo</span>'}</div>
+    <div class="fg" style="margin-top:12px"><label class="fl">Nombre</label><input class="inp" id="sp-name" value="${esc(x.name || '')}" placeholder="Bar Manolo"></div>
+    <div class="fg"><label class="fl">Qué es <span style="text-transform:none;letter-spacing:0;font-weight:600">· opcional</span></label><input class="inp" id="sp-desc" value="${esc(x.desc || '')}" placeholder="Bar · Armilla"></div>
+    <div class="fg"><label class="fl">Web o Instagram <span style="text-transform:none;letter-spacing:0;font-weight:600">· opcional</span></label><input class="inp" id="sp-url" value="${esc(x.url || '')}" placeholder="www.ejemplo.es o @usuario"></div>
+    <div class="grid2"><div class="fg"><label class="fl">Teléfono</label><input class="inp" id="sp-tel" inputmode="tel" value="${esc(x.tel || '')}"></div>
+      <div class="fg"><label class="fl">Dirección</label><input class="inp" id="sp-addr" value="${esc(x.addr || '')}"></div></div>
+    <div class="sheet-foot"><button class="btn gold full" id="sp-save">💾 Guardar</button>${k ? `<button class="btn danger full sm" style="margin-top:8px" id="sp-del">🗑️ Quitar patrocinador</button>` : ''}</div>`);
+  $('#sp-prev', b).onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => { if (!inp.files[0]) return; try { logo = await resizeLogo(inp.files[0]); $('#sp-prev', b).innerHTML = `<img src="${logo}" alt="">`; } catch { toast('⚠️ No se pudo leer la imagen'); } }; inp.click(); };
+  $('#sp-save', b).onclick = async () => { const name = $('#sp-name', b).value.trim();
+    if (!name){ toast('⚠️ Pon el nombre'); return; } if (!logo){ toast('⚠️ Falta el logo'); return; }
+    const v = { name, logo, desc: $('#sp-desc', b).value.trim() || null, url: $('#sp-url', b).value.trim() || null, tel: $('#sp-tel', b).value.trim() || null, addr: $('#sp-addr', b).value.trim() || null,
+      order: x.order ?? sponsorsList().length, createdAt: x.createdAt || Date.now() };
+    try { await dbUpdate({ ['sponsors/' + (k || newKey('sponsors'))]: v }); closeSheet(); toast('✅ Patrocinador guardado'); } catch (e){ toast('⚠️ ' + e.message, 4000); } };
+  $('#sp-del', b)?.addEventListener('click', () => confirmBox(`¿Quitar a ${esc(x.name)} de patrocinadores?`, 'Quitar', async () => { await dbUpdate({ ['sponsors/' + k]: null }); closeAllSheets(); toast('Patrocinador quitado'); }));
+});
+ACT.sponsorMove = needAdmin(arg => { const [k, d] = arg.split('|'), l = sponsorsList(), i = l.findIndex(x => x._key === k), j = i + +d; if (j < 0 || j >= l.length) return;
+  [l[i], l[j]] = [l[j], l[i]]; dbUpdate(Object.fromEntries(l.map((x, n) => [`sponsors/${x._key}/order`, n]))); });
+// Franja de logos al pie de las imágenes para WhatsApp
+async function sponsorStrip(x, W, H){
+  const sp = sponsorsList(); if (!sp.length) return false;
+  const imgs = (await Promise.all(sp.map(s => loadImg(s.logo)))).filter(Boolean); if (!imgs.length) return false;
+  const th = 76, pad = 8, gap = 12, label = 'PATROCINAN';
+  let items = imgs.map(im => ({ im, w: Math.max(th * 1.25, Math.min(190, im.width / im.height * (th - pad * 2) + pad * 2)) }));
+  x.font = `800 19px ${CFB}`; const lw = x.measureText(label).width + 20;
+  let total = lw + items.reduce((t, o) => t + o.w + gap, -gap); const sc = Math.min(1, (W - 70) / total);
+  let cx = (W - total * sc) / 2; const y = H - 26 - th * sc;
+  x.textAlign = 'left'; x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText(label, cx, y + th * sc / 2 + 6); cx += lw * sc;
+  for (const o of items){ const w = o.w * sc, h = th * sc; rrect(x, cx, y, w, h, 10 * sc, '#fff');
+    const iw = w - pad * 2 * sc, ih = h - pad * 2 * sc, k = Math.min(iw / o.im.width, ih / o.im.height);
+    x.drawImage(o.im, cx + (w - o.im.width * k) / 2, y + (h - o.im.height * k) / 2, o.im.width * k, o.im.height * k); cx += w + gap * sc; }
+  x.textAlign = 'center'; return true;
+}
 
 // ════════════════════════════════════════════════════════════════
 //  ARRANQUE

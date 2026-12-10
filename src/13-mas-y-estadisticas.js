@@ -8,6 +8,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/muro"><span>${ic('medal')}</span><b>Gloria y Vergüenza</b><small>Lo mejor y lo peor</small></a>
   <a href="#/fama"><span>${ic('trophy')}</span><b>Salón de la Fama</b><small>Récords de siempre</small></a>
   <a href="#/resumen"><span>${ic('star')}</span><b>Resumen del año</b><small>El año de cada uno</small></a>
+  <a href="/juego.html"><span>🎯</span><b>Juego</b><small>Tanda de penaltis para calentar</small></a>
   <a href="#/patrocinadores"><span>🤝</span><b>Patrocinadores</b><small>Los que nos apoyan</small></a>
   <a href="#/calendario"><span>${ic('cal')}</span><b>Calendario</b><small>Eventos y quedadas</small></a>
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>

@@ -33,6 +33,8 @@ PAGES.inicio = () => {
     h += `<div class="alert info">🎂 <span>¡Hoy es el cumpleaños de <b>${esc(p.name)}</b>! Felicidades 🎉</span></div>`);
 
   if (IS_ADMIN && am?.scheduled && am.date <= today()) h += `<div class="alert info tap" data-act="liveFinish" style="border-color:rgba(245,194,43,.5)">🏁 <span>${am.date === today() ? '¿Ya habéis jugado?' : `El partido del ${esc(fDay(am.date))} ya se jugó.`} <b>Pon el resultado final →</b></span></div>`;
+  h += `<a class="card tap juego-cta" href="/juego.html"><span class="jc-ic">🎯</span><span><b>¿Quieres calentar?</b><small>Pon el juego · tanda de 5 penaltis contra el portero</small></span><span class="jc-go">Jugar ›</span></a>`;
+
   if (am?.scheduled){ const A = teamInfo(am,'A'), B = teamInfo(am,'B');
     h += `<div class="card goldish tap" data-act="go" data-arg="partidos">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="bdg warn">📅 Convocatoria</span><span class="tiny mu cap">${fDay(am.date)} · ${esc(am.time || c.time)}</span></div>

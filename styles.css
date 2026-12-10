@@ -579,3 +579,10 @@ details.dt2[open] summary::before{content:'▾ '}
 .juego-cta b{display:block;font-size:15px}
 .juego-cta small{display:block;color:#cfe9d4;font-size:12px;margin-top:2px}
 .juego-cta .jc-go{margin-left:auto;font-weight:800;color:#3dff7a;white-space:nowrap}
+.casino-cta{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;border-color:rgba(245,194,43,.45);background:linear-gradient(120deg,rgba(90,30,120,.55),rgba(58,13,20,.5));margin-top:-2px}
+.casino-cta .jc-ic{font-size:28px;line-height:1}
+.casino-cta b{display:block;font-size:15px}
+.casino-cta em{font-style:normal;font-weight:700;color:#e0c6ff;font-size:12.5px}
+.casino-cta small{display:block;color:#e6d7ef;font-size:12px;margin-top:2px}
+.casino-cta strong{color:var(--gold)}
+.casino-cta .jc-go{margin-left:auto;font-weight:800;color:var(--gold);white-space:nowrap}

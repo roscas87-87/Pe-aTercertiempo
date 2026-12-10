@@ -282,7 +282,7 @@ function futCard(p, big=false){
   const tag = tier === 'mvp' ? 'MVP DE LA JORNADA' : guest ? 'INVITADO' : '';
   return `<div class="fut ${tier} ${big ? 'big' : ''}" data-act="profile" data-arg="${esc(k)}">
     ${tag ? `<div class="fut-tag">${tag}</div>` : ''}
-    <div class="fut-top"><div class="fut-ovr">${big ? cnt(o) : o}</div>${(() => { const tr = ovrTrend(k); return tr ? `<div class="fut-tr ${tr > 0 ? 'up' : 'dn'}">${tr > 0 ? '▲' : '▼'}${Math.abs(tr)}</div>` : ''; })()}<div class="fut-pos">${POS_AB[p.pos] || 'MED'}</div>${p.num ? `<div class="fut-ic" style="font-family:var(--fd);font-size:15px">#${esc(p.num)}</div>` : ''}<img class="fut-club" src="/logo.jpg?v=28" alt=""></div>
+    <div class="fut-top"><div class="fut-ovr">${big ? cnt(o) : o}</div>${(() => { const tr = ovrTrend(k); return tr ? `<div class="fut-tr ${tr > 0 ? 'up' : 'dn'}">${tr > 0 ? '▲' : '▼'}${Math.abs(tr)}</div>` : ''; })()}<div class="fut-pos">${POS_AB[p.pos] || 'MED'}</div>${p.num ? `<div class="fut-ic" style="font-family:var(--fd);font-size:15px">#${esc(p.num)}</div>` : ''}<img class="fut-club" src="/logo.jpg?v=29" alt=""></div>
     <div class="fut-band"></div>
     <div class="fut-ph">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="ini">${esc(ini)}</div>`}</div>
     <div class="fut-name">${esc(p.name)}</div>
@@ -391,7 +391,10 @@ function render(now){
       for (const [k, g] of Object.entries(S.guests)){ upd['players/' + k] = { name: g.name, rol:'invitado', pos:'Centrocampista', pay:'pendiente', createdAt: g.createdAt || Date.now(), ...(g.lastPlayed ? { lastPlayed: g.lastPlayed } : {}) }; upd['guests/' + k] = null; }
       dbUpdate(upd);
     }
-    if (!render._splash){ render._splash = true; $('#splash')?.classList.add('out'); setTimeout(() => $('#splash')?.remove(), 700); }
+    if (!render._splash){ render._splash = true;
+      const sub = $('#in-sub'), act0 = activeSeason(); if (sub && act0) sub.textContent = `${act0.name} · Jornada ${matchesOf(act0).length + (S.activeMatch ? 1 : 0)}`.toUpperCase();
+      const done = window.__introDone = () => { window.__introDone = null; $('#splash')?.classList.add('out'); setTimeout(() => $('#splash')?.remove(), 700); };
+      setTimeout(() => window.__introDone && done(), Math.max(0, (window.__introEnd || 0) - Date.now())); }
     const anim = UI.anim; UI.anim = false;
     try { $('#app').innerHTML = `<div class="page${anim ? ' anim' : ''}">${PAGES[UI.page]()}</div>`; if (anim) countUp($('#app')); tick(); }
     catch (e){ console.error(e); $('#app').innerHTML = `<div class="alert red">⚠️ Error al mostrar la página: ${esc(e.message)}</div>`; }
@@ -443,7 +446,7 @@ PAGES.inicio = () => {
     <div class="poster-bg ${S.config.heroPhoto ? '' : 'stripes'}" ${S.config.heroPhoto ? `style="background-image:url('${esc(S.config.heroPhoto)}')"` : ''}></div>
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
-      <div class="poster-club"><img src="/logo.jpg?v=28" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
+      <div class="poster-club"><img src="/logo.jpg?v=29" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
       <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
       <div class="poster-vs">
         <div class="pteam"><div class="pshirt">${shirt(PA.color)}</div><b>${esc(PA.name)}</b><small>${am?.scheduled ? plural(PA.players.length,'convocado') : ''}</small></div>
@@ -626,7 +629,7 @@ async function resultCanvas(m){
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 200, 10, W/2, 200, 560); g.addColorStop(0, 'rgba(245,194,43,.28)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // escudo
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=28'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=29'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 175, 112, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-112, 63, 224, 224); x.restore();
     x.lineWidth = 9; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 175, 114, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -669,7 +672,7 @@ async function seasonCanvas(s){
   let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.6, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 470, 10, W/2, 470, 520); g.addColorStop(0, 'rgba(245,194,43,.35)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=28'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=29'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 140, 84, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-84, 56, 168, 168); x.restore();
     x.lineWidth = 7; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 140, 86, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center';
@@ -1449,7 +1452,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v28<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v29<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -2280,7 +2283,7 @@ async function baseCanvas(W, H){
 }
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 function glowAt(x, cx, cy, r, a = .3){ const g = x.createRadialGradient(cx, cy, 10, cx, cy, r); g.addColorStop(0, `rgba(245,194,43,${a})`); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=28'); if (!img) return;
+async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=29'); if (!img) return;
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore();
   x.lineWidth = Math.max(4, r / 14); x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.stroke(); }
 async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){

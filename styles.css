@@ -518,3 +518,40 @@ details.dt2[open] summary::before{content:'▾ '}
 .fut-club{width:clamp(20px,6.5vw,30px);height:clamp(20px,6.5vw,30px);border-radius:50%;margin-top:6px;box-shadow:0 0 0 1.5px var(--line),0 2px 6px rgba(0,0,0,.3)}
 .fut.big .fut-club{width:34px;height:34px}
 .fut-name{border-bottom:none}
+/* ── v29: intro de estadio ── */
+#splash{overflow:hidden;cursor:pointer}
+#splash .in-beam,#splash .in-flash,#splash .in-ring,#splash .in-t,#splash .in-sub,#splash .in-grass,#splash .in-ball,#splash .in-skip{display:none}
+#splash.quick .in-logo{width:132px;height:132px;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 60px rgba(226,39,47,.6);animation:spPulse 1.6s ease-in-out infinite}
+#splash.quick .in-t{display:block;font-family:var(--fd);font-size:30px;letter-spacing:3px;color:#fff}
+#splash.quick .in-t span{margin-right:8px}
+#splash.full{background:radial-gradient(ellipse at 50% 120%,#1b3b20 0%,#08130b 32%,#050304 62%)}
+#splash.full .sp-bar{display:none}
+#splash.full .in-beam{display:block;position:absolute;top:-30%;width:70vmax;height:150vmax;opacity:0;
+  background:linear-gradient(180deg,rgba(255,250,225,.55),rgba(255,250,225,.12) 45%,transparent 75%);filter:blur(6px);transform-origin:50% 0;animation:beamOn .5s .15s ease-out forwards,beamSweep 2.6s .15s ease-in-out forwards}
+#splash.full .in-beam.l{left:-25%;clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);--r0:-38deg;--r1:-14deg}
+#splash.full .in-beam.r{right:-25%;clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);--r0:38deg;--r1:14deg;animation-delay:.3s,.3s}
+@keyframes beamOn{to{opacity:1}}
+@keyframes beamSweep{from{transform:rotate(var(--r0))}to{transform:rotate(var(--r1))}}
+#splash.full .in-flash{display:block;position:absolute;inset:0;background:#fff;opacity:0;animation:inFlash .5s 1.05s ease-out}
+@keyframes inFlash{0%{opacity:.75}100%{opacity:0}}
+#splash.full .in-logo{width:150px;height:150px;border-radius:50%;border:4px solid var(--gold);position:relative;z-index:2;opacity:0;
+  box-shadow:0 0 0 6px rgba(245,194,43,.15),0 0 80px rgba(245,194,43,.55);animation:logoDrop .75s .45s cubic-bezier(.2,1.3,.4,1) forwards,logoShake .35s 1.05s}
+@keyframes logoDrop{0%{opacity:0;transform:scale(3.2) rotate(-25deg);filter:blur(10px)}70%{opacity:1;filter:blur(0)}100%{opacity:1;transform:none}}
+@keyframes logoShake{0%,100%{translate:0 0}20%{translate:-6px 3px}40%{translate:5px -4px}60%{translate:-4px 2px}80%{translate:3px -1px}}
+#splash.full .in-ring{display:block;position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-125px 0 0 -75px;border-radius:50%;border:3px solid var(--gold);opacity:0;animation:ring 1s 1.05s ease-out}
+@keyframes ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(5)}}
+#splash.full .in-t{display:flex;flex-direction:column;align-items:center;z-index:2;line-height:.9;margin-top:4px}
+#splash.full .in-t span{font-family:var(--fd);font-size:26px;letter-spacing:12px;color:var(--gold);opacity:0;animation:txtIn .45s 1.25s ease-out forwards}
+#splash.full .in-t b{font-family:var(--fd);font-weight:400;font-size:clamp(32px,11vw,64px);letter-spacing:2px;white-space:nowrap;color:#fff;opacity:0;
+  text-shadow:0 0 30px rgba(245,194,43,.5),0 4px 0 #7d0f17;animation:slam .5s 1.4s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes txtIn{from{opacity:0;letter-spacing:30px}to{opacity:1}}
+@keyframes slam{0%{opacity:0;transform:scale(2.4)}100%{opacity:1;transform:none}}
+#splash.full .in-sub{display:block;z-index:2;font-size:12px;font-weight:800;letter-spacing:3px;color:#d9c9cc;opacity:0;animation:fadeUp .5s 1.85s ease-out forwards;
+  padding:6px 14px;border:1px solid rgba(245,194,43,.4);border-radius:20px;background:rgba(0,0,0,.35)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#splash.full .in-grass{display:block;position:absolute;left:0;right:0;bottom:0;height:16%;transform:translateY(100%);animation:grassUp .6s .2s ease-out forwards;
+  background:repeating-linear-gradient(90deg,#1d5a27 0 40px,#246b2f 40px 80px);box-shadow:0 -2px 0 rgba(255,255,255,.55),0 -30px 60px rgba(36,107,47,.35)}
+@keyframes grassUp{to{transform:none}}
+#splash.full .in-ball{display:block;position:absolute;bottom:calc(16% - 4px);left:-60px;font-size:40px;z-index:3;animation:ballRoll 1.4s 1.6s cubic-bezier(.3,.1,.3,1) forwards}
+@keyframes ballRoll{0%{left:-60px;transform:rotate(0)}100%{left:calc(100% + 60px);transform:rotate(900deg)}}
+#splash.full .in-skip{display:block;position:absolute;bottom:4%;left:0;right:0;text-align:center;font-size:11px;font-weight:700;color:rgba(255,255,255,.55);z-index:4;letter-spacing:1px}

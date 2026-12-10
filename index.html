@@ -4,52 +4,66 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0c0809">
-<meta name="description" content="Peña Tercer Tiempo: partidos, clasificación, jugadores y caja de la peña.">
+<meta name="description" content="La web de la Peña Tercer Tiempo: partidos de cada jueves, clasificación, jugadores, premios y estadísticas.">
+<meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Peña 3T">
-<meta property="og:title" content="Peña Tercer Tiempo">
-<meta property="og:description" content="Partidos, clasificación y jugadores de la peña.">
-<meta property="og:image" content="https://3tiemposfc.es/icon-512.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Peña Tercer Tiempo">
+<meta property="og:locale" content="es_ES">
+<meta property="og:url" content="https://3tiemposfc.es/">
+<meta property="og:title" content="Peña Tercer Tiempo ⚽🍻">
+<meta property="og:description" content="Partidos de cada jueves, clasificación, jugadores, premios y estadísticas de la peña.">
+<meta property="og:image" content="https://3tiemposfc.es/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Escudo de la Peña Tercer Tiempo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://3tiemposfc.es/og-image.jpg">
 <title>Peña Tercer Tiempo</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://pena3tiempo-default-rtdb.firebaseio.com">
+<link rel="modulepreload" href="/app.js?v=33">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=32">
+<link rel="stylesheet" href="/styles.css?v=33">
 </head>
 <body>
 <div id="splash"><div class="in-beam l"></div><div class="in-beam r"></div><div class="in-flash"></div><div class="in-ring"></div>
-<img class="in-logo" src="/logo.jpg?v=32" alt="" width="132" height="132"><div class="in-t"><span>PEÑA</span><b>TERCER TIEMPO</b></div>
+<img class="in-logo" src="/logo-256.jpg?v=33" alt="" width="132" height="132"><div class="in-t"><span>PEÑA</span><b>TERCER TIEMPO</b></div>
 <div class="in-sub" id="in-sub">3TIEMPOSFC.ES</div><div class="sp-bar"><i></i></div><div class="in-grass"></div><div class="in-ball">⚽</div><div class="in-skip">Toca para saltar</div></div>
 <script>(function(){var s=document.getElementById('splash');try{var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(sessionStorage.getItem('p3t_intro')||rm){s.classList.add('quick')}else{sessionStorage.setItem('p3t_intro','1');s.classList.add('full');window.__introEnd=Date.now()+3000}}catch(e){s.classList.add('quick')}
 s.addEventListener('click',function(){window.__introEnd=0;if(window.__introDone)window.__introDone()})})();</script>
 
+<a class="skip" href="#app">Saltar al contenido</a>
 <header class="hdr">
-  <img class="hdr-logo" src="/logo.jpg?v=32" alt="Escudo" width="34" height="34">
+  <img class="hdr-logo" src="/logo-256.jpg?v=33" alt="Escudo" width="34" height="34">
   <div class="hdr-t" id="hdr-title">PEÑA TERCER TIEMPO<small id="hdr-sub">&nbsp;</small></div>
   <button class="hdr-btn" id="hdr-admin" data-act="adminBtn">🔒 Admin</button>
 </header>
 
-<main id="app">
+<main id="app" tabindex="-1">
   <div class="skel"></div><div class="skel"></div><div class="skel"></div>
 </main>
 
-<nav class="nav"><div class="nav-in">
-  <a href="#/inicio" data-nav="inicio"><span class="ic">🏠</span>Inicio</a>
-  <a href="#/partidos" data-nav="partidos"><span class="ic">⚽</span>Partidos</a>
-  <a href="#/clasificacion" data-nav="clasificacion"><span class="ic">🏆</span>Tabla</a>
-  <a href="#/jugadores" data-nav="jugadores"><span class="ic">👥</span>Jugadores</a>
-  <a href="#/mas" data-nav="mas"><span class="ic">☰</span>Más</a>
+<nav class="nav" aria-label="Secciones"><div class="nav-in">
+  <a href="#/inicio" data-nav="inicio"><span class="ic" aria-hidden="true">🏠</span>Inicio</a>
+  <a href="#/partidos" data-nav="partidos"><span class="ic" aria-hidden="true">⚽</span>Partidos</a>
+  <a href="#/clasificacion" data-nav="clasificacion"><span class="ic" aria-hidden="true">🏆</span>Tabla</a>
+  <a href="#/jugadores" data-nav="jugadores"><span class="ic" aria-hidden="true">👥</span>Jugadores</a>
+  <a href="#/mas" data-nav="mas"><span class="ic" aria-hidden="true">☰</span>Más</a>
 </div></nav>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file-photo" accept="image/*" hidden>
 
-<script type="module" src="/app.js?v=32"></script>
+<script type="module" src="/app.js?v=33"></script>
 </body>
 </html>

@@ -34,6 +34,8 @@ PAGES.inicio = () => {
 
   if (IS_ADMIN && am?.scheduled && am.date <= today()) h += `<div class="alert info tap" data-act="liveFinish" style="border-color:rgba(245,194,43,.5)">🏁 <span>${am.date === today() ? '¿Ya habéis jugado?' : `El partido del ${esc(fDay(am.date))} ya se jugó.`} <b>Pon el resultado final →</b></span></div>`;
   h += `<a class="card tap juego-cta" href="/juego.html"><span class="jc-ic">🎯</span><span><b>¿Quieres calentar?</b><small>Tanda de 5 penaltis · cada punto es 1 ficha para el casino 🎰</small></span><span class="jc-go">Jugar ›</span></a>`;
+  { let fi = 0; try { fi = +localStorage.getItem('p3t_casino_fichas') || 0; } catch {}
+    h += `<a class="card tap casino-cta" href="/casino.html"><span class="jc-ic">🎰</span><span><b>Casino 3T <em>· para los más ludópatas</em></b><small>${fi >= 10 ? `Tienes <strong>${fi.toLocaleString('es-ES')} fichas</strong> · tragaperras y ruleta` : 'Si quieres jugar, fichas has de ganar: mete penaltis y juégatelas 😏'}</small></span><span class="jc-go">Entrar ›</span></a>`; }
 
   if (am?.scheduled){ const A = teamInfo(am,'A'), B = teamInfo(am,'B');
     h += `<div class="card goldish tap" data-act="go" data-arg="partidos">

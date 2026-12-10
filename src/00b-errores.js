@@ -4,7 +4,7 @@
 //  Si a alguien le falla algo en su móvil, se apunta en /errors (solo lo puede leer el admin,
 //  en Ajustes → Errores de la web). Máximo 5 avisos por visita y sin repetir el mismo.
 // ════════════════════════════════════════════════════════════════
-const VERSION = 'v35';
+const VERSION = 'v36';
 const ERR = { sent: 0, seen: new Set() };
 function reportError(kind, msg, stack){
   try {

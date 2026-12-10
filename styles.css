@@ -563,3 +563,5 @@ details.dt2[open] summary::before{content:'▾ '}
 .fchip button{border:none;background:none;color:inherit;font-size:12px;cursor:pointer;padding:0}
 .hrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--b2);cursor:pointer}
 .hrow:last-child,.hist-more .hrow:last-child{border-bottom:none}
+/* ── v32: errores ── */
+.errpre{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.45;background:var(--s2);border:1px solid var(--b2);border-radius:12px;padding:10px;max-height:52vh;overflow:auto;color:#e8dcdf}

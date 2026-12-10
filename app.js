@@ -187,6 +187,26 @@ function confirmBox(msg, okLabel, fn, danger=true){
   $('[data-x=ok]', b).onclick = async () => { closeSheet(); await fn(); };
 }
 
+
+// ════════════════════════════════════════════════════════════════
+//  AVISO DE ERRORES
+//  Si a alguien le falla algo en su móvil, se apunta en /errors (solo lo puede leer el admin,
+//  en Ajustes → Errores de la web). Máximo 5 avisos por visita y sin repetir el mismo.
+// ════════════════════════════════════════════════════════════════
+const VERSION = 'v32';
+const ERR = { sent: 0, seen: new Set() };
+function reportError(kind, msg, stack){
+  try {
+    msg = String(msg || '').slice(0, 300); stack = String(stack || '');
+    if (!msg || ERR.sent >= 5) return;
+    if (/ResizeObserver|^Script error\.?$|extension:\/\/|permission[_ ]denied|Failed to fetch|NetworkError|Load failed/i.test(msg + ' ' + stack)) return; // ruido de red/extensiones
+    const sig = kind + '|' + msg.slice(0, 120); if (ERR.seen.has(sig)) return; ERR.seen.add(sig); ERR.sent++;
+    push(ref(db, 'errors'), { m: msg, s: stack.slice(0, 900), k: String(kind), p: (location.hash || '#/').slice(0, 60), v: VERSION,
+      ua: navigator.userAgent.slice(0, 160), t: Date.now(), a: !!IS_ADMIN }).catch(() => {});
+  } catch {}
+}
+window.addEventListener('error', e => reportError('error', e.message, e.error?.stack || `${e.filename}:${e.lineno}:${e.colno}`));
+window.addEventListener('unhandledrejection', e => { const r = e.reason; reportError('promesa', r?.message || r, r?.stack); });
 // ════════════════════════════════════════════════════════════════
 //  MOTOR DE ESTADÍSTICAS
 //  Todo se calcula a partir de los partidos guardados + los puntos
@@ -282,7 +302,7 @@ function futCard(p, big=false){
   const tag = tier === 'mvp' ? 'MVP DE LA JORNADA' : guest ? 'INVITADO' : '';
   return `<div class="fut ${tier} ${big ? 'big' : ''}" data-act="profile" data-arg="${esc(k)}">
     ${tag ? `<div class="fut-tag">${tag}</div>` : ''}
-    <div class="fut-top"><div class="fut-ovr">${big ? cnt(o) : o}</div>${(() => { const tr = ovrTrend(k); return tr ? `<div class="fut-tr ${tr > 0 ? 'up' : 'dn'}">${tr > 0 ? '▲' : '▼'}${Math.abs(tr)}</div>` : ''; })()}<div class="fut-pos">${POS_AB[p.pos] || 'MED'}</div>${p.num ? `<div class="fut-ic" style="font-family:var(--fd);font-size:15px">#${esc(p.num)}</div>` : ''}<img class="fut-club" src="/logo.jpg?v=31" alt=""></div>
+    <div class="fut-top"><div class="fut-ovr">${big ? cnt(o) : o}</div>${(() => { const tr = ovrTrend(k); return tr ? `<div class="fut-tr ${tr > 0 ? 'up' : 'dn'}">${tr > 0 ? '▲' : '▼'}${Math.abs(tr)}</div>` : ''; })()}<div class="fut-pos">${POS_AB[p.pos] || 'MED'}</div>${p.num ? `<div class="fut-ic" style="font-family:var(--fd);font-size:15px">#${esc(p.num)}</div>` : ''}<img class="fut-club" src="/logo.jpg?v=32" alt=""></div>
     <div class="fut-band"></div>
     <div class="fut-ph">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="ini">${esc(ini)}</div>`}</div>
     <div class="fut-name">${esc(p.name)}</div>
@@ -321,7 +341,7 @@ const BADGES = [
 // El admin entra con su cuenta (email y contraseña) de Firebase. La sesión se queda guardada
 // en el móvil hasta que pulse "Cerrar sesión". Las reglas de la base de datos solo dejan
 // escribir a las cuentas que estén en /admins, así que nadie más puede cambiar ni borrar nada.
-let ADMIN_USER = null, privOff = null;
+let ADMIN_USER = null, privOff = null, errOff = null;
 // Datos privados (nivel, móvil, fecha de nacimiento): viven en /private, que solo puede leer el admin.
 // Al llegar se "pegan" a cada jugador para que el resto de la app los use igual que antes.
 const PRIV_FIELDS = ['nivel', 'phone', 'bday'];
@@ -358,10 +378,11 @@ function setAdmin(on){
 }
 onAuthStateChanged(auth, async u => {
   ADMIN_USER = u;
-  if (!u){ privOff?.(); privOff = null; if (IS_ADMIN){ setAdmin(false); if (S.privateLoaded) location.reload(); } return; }
+  if (!u){ errOff?.(); errOff = null; privOff?.(); privOff = null; if (IS_ADMIN){ setAdmin(false); if (S.privateLoaded) location.reload(); } return; }
   let ok = false; try { ok = (await get(ref(db, 'admins/' + u.uid))).val() === true; } catch {}
   if (!ok){ UI.loginNow = false; toast('⚠️ Esta cuenta no tiene permiso de administrador', 4000); await signOut(auth); return; }
   setAdmin(true); if (UI.loginNow){ UI.loginNow = false; toast('✅ Modo administrador'); }
+  errOff?.(); errOff = errorsListen();
   privOff?.(); privOff = onValue(ref(db, 'private'), snap => { S.private = snap.val() || {}; S.privateLoaded = true; overlayPrivate(); clearMemo(); render(); migratePrivate(); }, () => {});
   if (S.config.adminPinHash || S.config.adminPin) update(ref(db, 'config'), { adminPinHash: null, adminPin: null }).catch(() => {}); // el PIN ya no se usa
 });
@@ -427,7 +448,7 @@ function render(now){
       setTimeout(() => window.__introDone && done(), Math.max(0, (window.__introEnd || 0) - Date.now())); }
     const anim = UI.anim; UI.anim = false;
     try { $('#app').innerHTML = `<div class="page${anim ? ' anim' : ''}">${PAGES[UI.page]()}</div>`; if (anim) countUp($('#app')); tick(); }
-    catch (e){ console.error(e); $('#app').innerHTML = `<div class="alert red">⚠️ Error al mostrar la página: ${esc(e.message)}</div>`; }
+    catch (e){ console.error(e); reportError('página ' + UI.page, e.message, e.stack); $('#app').innerHTML = `<div class="alert red">⚠️ Error al mostrar la página: ${esc(e.message)}</div>`; }
   }, now ? 0 : 60);
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (renderPending) render(); }, 50));
@@ -476,7 +497,7 @@ PAGES.inicio = () => {
     <div class="poster-bg ${S.config.heroPhoto ? '' : 'stripes'}" ${S.config.heroPhoto ? `style="background-image:url('${esc(S.config.heroPhoto)}')"` : ''}></div>
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
-      <div class="poster-club"><img src="/logo.jpg?v=31" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
+      <div class="poster-club"><img src="/logo.jpg?v=32" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
       <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
       <div class="poster-vs">
         <div class="pteam"><div class="pshirt">${shirt(PA.color)}</div><b>${esc(PA.name)}</b><small>${am?.scheduled ? plural(PA.players.length,'convocado') : ''}</small></div>
@@ -519,6 +540,7 @@ PAGES.inicio = () => {
 
   if (IS_ADMIN){ const deb = everyone().filter(p => debtOf(p._key) > 0), tot = deb.reduce((t, p) => t + debtOf(p._key), 0);
     if (deb.length) h += `<div class="alert info tap" data-act="go" data-arg="caja">💸 <span>${plural(deb.length, 'jugador', 'jugadores')} con multas sin pagar · <b>${tot.toLocaleString('es-ES')} €</b> →</span></div>`; }
+  if (IS_ADMIN && ERRS.n) h += `<div class="alert red tap" data-act="go" data-arg="ajustes">🐞 <span>Hay ${plural(ERRS.n, 'aviso', 'avisos')} de error en la web. <b>Ver en Ajustes →</b></span></div>`;
   if (IS_ADMIN && backupOld() && (players().length || allMatches().length)) h += `<div class="alert red tap" data-act="go" data-arg="ajustes">💾 <span>${S.config.lastBackup ? `Tu última copia de seguridad es del ${fDate(S.config.lastBackup)}.` : 'Aún no has hecho ninguna copia de seguridad.'} <b>Haz una ahora →</b></span></div>`;
   const ev = arr(S.events).filter(e => e.date >= today()).sort((a,b) => a.date.localeCompare(b.date))[0];
   if (ev) h += `<div class="h2">Próximo evento</div>${eventCard(ev)}`;
@@ -705,7 +727,7 @@ async function resultCanvas(m){
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 200, 10, W/2, 200, 560); g.addColorStop(0, 'rgba(245,194,43,.28)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // escudo
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=31'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=32'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 175, 112, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-112, 63, 224, 224); x.restore();
     x.lineWidth = 9; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 175, 114, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -748,7 +770,7 @@ async function seasonCanvas(s){
   let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.6, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 470, 10, W/2, 470, 520); g.addColorStop(0, 'rgba(245,194,43,.35)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=31'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=32'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 140, 84, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-84, 56, 168, 168); x.restore();
     x.lineWidth = 7; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 140, 86, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center';
@@ -1551,7 +1573,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v31<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · ${VERSION}<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -2090,6 +2112,10 @@ PAGES.ajustes = () => {
         : '<p class="tiny mu" style="margin-bottom:10px">Sube un MP3 y en la portada saldrá un botón 🔊 para ponerla. Suena solo si alguien lo pulsa, y se puede silenciar. Máximo 6 MB (unos 4-5 minutos).</p>'}
       <div class="row2"><button class="btn ghost" data-act="himnoUp">🎵 ${S.config.himno ? 'Cambiar canción' : 'Subir canción'}</button>${S.config.himno ? '<button class="btn danger" data-act="himnoDel">Quitar</button>' : '<span></span>'}</div>
       <p class="tiny mu" style="margin-top:8px">Usa una canción vuestra o una con permiso para usarla: la web es pública.</p></div>
+    <div class="card"><div class="h2" style="margin-top:0">🐞 Errores de la web</div>
+      <div class="alert ${ERRS.n ? 'red' : 'ok'}" style="margin-bottom:10px">${ERRS.n ? '⚠️' : '✅'} <span>${ERRS.n ? `<b>${plural(ERRS.n, 'aviso', 'avisos')}</b> de error en los móviles de la peña` : 'Ningún error registrado'}</span></div>
+      ${ERRS.n ? `<div class="row2"><button class="btn ghost" data-act="errList">👀 Ver</button><button class="btn danger" data-act="errClear">🗑️ Borrar</button></div>` : ''}
+      <p class="tiny mu" style="margin-top:8px">Si a alguien le falla algo, se apunta aquí solo. Pásale la lista a Claude para arreglarlo.</p></div>
     <div class="card"><div class="h2" style="margin-top:0">🔐 Cuenta de administrador</div>
       <div class="alert ok" style="margin-bottom:10px">✅ <span>Has entrado como <b>${esc(ADMIN_USER?.email || '')}</b><br><span class="tiny">Solo las cuentas de administrador pueden cambiar o borrar datos.</span></span></div>
       <button class="btn ghost full" data-act="resetPass">🔑 Cambiar contraseña</button>
@@ -2169,6 +2195,19 @@ ACT.cleanup = needAdmin(() => confirmBox('Se borrarán el chat, las votaciones M
   await dbUpdate(upd); toast('🧹 Limpieza hecha');
 }));
 
+
+// ── Lista de errores (solo admin)
+const ERRS = { n: 0, list: {} };
+function errorsListen(){ return onValue(ref(db, 'errors'), snap => { ERRS.list = snap.val() || {}; ERRS.n = Object.keys(ERRS.list).length; if (['ajustes', 'inicio'].includes(UI.page)) render(); }, () => {}); }
+function errorsText(){
+  const g = {}; Object.values(ERRS.list).forEach(e => { const k = e.m; (g[k] ||= { e, n:0, last:0, v:new Set(), p:new Set() }); g[k].n++; g[k].last = Math.max(g[k].last, e.t || 0); g[k].v.add(e.v); g[k].p.add(e.p); });
+  return Object.values(g).sort((a, b) => b.last - a.last).map(x => `• ${x.e.m}\n  ${x.n}× · ${[...x.v].join(',')} · ${[...x.p].join(' ')} · último: ${new Date(x.last).toLocaleString('es-ES')}\n  ${x.e.ua}\n  ${(x.e.s || '').split('\n').slice(0, 3).join('\n  ')}`).join('\n\n');
+}
+ACT.errList = needAdmin(() => { const txt = errorsText();
+  const b = openSheet('🐞 Errores de la web', `<p class="mu small" style="margin-bottom:10px">Agrupados por tipo, el más reciente primero. Copia la lista y pásasela a Claude.</p>
+    <pre class="errpre">${esc(txt)}</pre><div class="row2" style="margin-top:10px"><button class="btn primary" id="er-cp">📋 Copiar</button><button class="btn danger" data-act="errClear">🗑️ Borrar</button></div>`);
+  $('#er-cp', b).onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('📋 Copiado'); } catch { toast('⚠️ No se pudo copiar'); } }; });
+ACT.errClear = needAdmin(() => confirmBox('¿Borrar todos los avisos de error?', 'Borrar', async () => { await dbUpdate({ errors: null }); closeAllSheets(); toast('🗑️ Errores borrados'); }));
 // ════════════════════════════════════════════════════════════════
 //  v19 · EXTRAS DE PEÑA: lista de WhatsApp, logros, crónica, cara a cara,
 //  equipo del mes, salón de la fama, gala de premios, resumen del año y fotos
@@ -2395,7 +2434,7 @@ async function baseCanvas(W, H){
 }
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 function glowAt(x, cx, cy, r, a = .3){ const g = x.createRadialGradient(cx, cy, 10, cx, cy, r); g.addColorStop(0, `rgba(245,194,43,${a})`); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=31'); if (!img) return;
+async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=32'); if (!img) return;
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore();
   x.lineWidth = Math.max(4, r / 14); x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.stroke(); }
 async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){

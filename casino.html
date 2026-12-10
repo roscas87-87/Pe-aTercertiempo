@@ -205,7 +205,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <script>
 // ── Tragaperras: matemáticas (5 rodillos × 3 filas, 10 líneas)
 const SYM = ['10','J','Q','K','A','BAL','GUA','BOT','COP','CAN','ESC'];
-const WEIGHT = { '10':8, J:8, Q:7, K:6, A:6, BAL:4, GUA:3, BOT:3, COP:2, CAN:1.2, ESC:1.23 };
+const WEIGHT = { '10':8, J:8, Q:7, K:6, A:6, BAL:4, GUA:3, BOT:3, COP:2, CAN:1.2, ESC:1.12 };
 const PAY = { // multiplicador de la apuesta por línea, según cuántos seguidos desde la izquierda
   '10':{3:5,4:25,5:100}, J:{3:5,4:25,5:100}, Q:{3:5,4:25,5:100}, K:{3:5,4:40,5:150}, A:{3:5,4:40,5:150},
   BAL:{2:2,3:15,4:60,5:250}, GUA:{2:5,3:30,4:100,5:750}, BOT:{2:5,3:30,4:100,5:750}, COP:{2:5,3:40,4:400,5:2000}, CAN:{2:10,3:100,4:1000,5:5000} };
@@ -237,9 +237,9 @@ const BOMBS = [[2,40],[3,25],[5,18],[10,10],[25,5],[50,2]];
 function bombMult(R = Math.random){ if (R() > .3) return 1; let t = BOMBS.reduce((a, b) => a + b[1], 0), r = R() * t; for (const [m, w] of BOMBS){ r -= w; if (r < 0) return m; } return 2; }
 if (typeof module !== 'undefined') module.exports = { SYM, spinGrid, evalGrid, expandWin, bombMult, PAY, NL };
 // ── Bono: vestuario (eliges 3 escudos de 9) + giros gratis con escudos pegajosos
-const PICKS = [{t:'spins',v:2},{t:'spins',v:3},{t:'spins',v:5},{t:'spins',v:1},{t:'mult',v:2},{t:'sticky',v:1},{t:'sticky',v:1},{t:'bombs',v:1},{t:'spins',v:2}];
+const PICKS = [{t:'spins',v:3},{t:'spins',v:5},{t:'spins',v:7},{t:'spins',v:10},{t:'mult',v:2},{t:'mult',v:3},{t:'sticky',v:1},{t:'sticky',v:2},{t:'bombs',v:1}];
 function shuffle(a, R = Math.random){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = R() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
-const FS_ESC = 0.4; // en los giros gratis caen menos escudos (porque se quedan pegados)
+const FS_ESC = 0.16; // en los giros gratis caen menos escudos (porque se quedan pegados)
 function spinGridW(R, escW){ const tot = TOTW - WEIGHT.ESC + escW; const one = () => { let r = (R || Math.random)() * tot; for (const s of SYM){ r -= s === 'ESC' ? escW : WEIGHT[s]; if (r < 0) return s; } return '10'; }; return Array.from({ length: 5 }, () => [one(), one(), one()]); }
 function applySticky(g, st){ return g.map((col, r) => col.map((s, row) => st.has(r + '-' + row) ? 'ESC' : s)); }
 function bombMultB(R = Math.random, boost){ if (R() > (boost ? .35 : .18)) return 1; let t = BOMBS.reduce((a, b) => a + b[1], 0), r = R() * t; for (const [m, w] of BOMBS){ r -= w; if (r < 0) return m; } return 2; }
@@ -304,7 +304,7 @@ const LCOL = { '10': '#2d7be0', J: '#1f9e4a', Q: '#8a3fd1', K: '#e2272f', A: '#e
 const NAME = { CAN: 'Caña', COP: 'Copa', BOT: 'Bota', GUA: 'Guantes', BAL: 'Balón', A: 'A', K: 'K', Q: 'Q', J: 'J', '10': '10', ESC: 'Escudo' };
 const symHTML = s => s === 'ESC' ? `<img src="${LOGO}" alt="Escudo">` : ICON[s] ? ICON[s] : `<span class="L" style="color:${LCOL[s]}">${s}</span>`;
 const cellHTML = s => `<div class="c" data-s="${s}">${symHTML(s)}</div>`;
-const BETS = [10, 20, 50, 100, 200, 500], BUYX = 80; let bi = 1;
+const BETS = [10, 20, 50, 100, 200, 500], BUYX = 100; let bi = 1;
 let grid = spinGrid(), busy = false, FS = null, autoLeft = 0;
 const reelsEl = [];
 for (let r = 0; r < 5; r++){ const d = document.createElement('div'); d.className = 'reel'; d.innerHTML = `<div class="strip">${grid[r].map(cellHTML).join('')}</div>`; $('reels').append(d); reelsEl.push(d); }
@@ -388,7 +388,7 @@ const PICKTXT = { spins: v => `+${v} GIRO${v > 1 ? 'S' : ''}`, mult: v => `×${v
 async function bonusGame(){
   $('mach').classList.add('hot'); coins(30); sfx('scat');
   const deck = shuffle(PICKS); let picked = 0; const got = [];
-  $('ovb').innerHTML = `<h2 style="font-size:34px">¡AL VESTUARIO!</h2><p>Tienes <b style="color:var(--gold)">10 giros gratis</b>. Elige <b>3 escudos</b> y descubre qué premios extra esconden.</p>
+  $('ovb').innerHTML = `<h2 style="font-size:34px">¡AL VESTUARIO!</h2><p>Tienes <b style="color:var(--gold)">10 giros gratis</b>. Elige <b>3 escudos</b>: esconden hasta <b>+10 giros</b>, premios <b>×3</b> y escudos fijos. Mínimo garantizado: 10× tu apuesta.</p>
     <div class="pkg">${deck.map((_, i) => `<button class="pkc" data-i="${i}" aria-label="Escudo ${i + 1}"><img src="${LOGO}" alt=""></button>`).join('')}</div>
     <p id="pks" style="min-height:42px;font-size:14px">Quedan 3 por elegir</p><button class="btn gold hide" style="width:100%" id="pkgo" data-lock>⚽ ¡Al campo!</button>`;
   $('ov').classList.remove('hide');
@@ -399,13 +399,14 @@ async function bonusGame(){
     if (picked === 3){ await sleep(600); $('ovb').querySelectorAll('.pkc:not(.open)').forEach(x => { const q = deck[+x.dataset.i]; x.classList.add('miss'); x.innerHTML = `<span>${PICKTXT[q.t](q.v)}</span>`; }); done(); }
   });
   const F = { left: 10, total: 0, mult: 1, boost: false, st: new Set() }; let fixed = 0;
-  for (const p of got){ if (p.t === 'spins') F.left += p.v; if (p.t === 'mult') F.mult = p.v; if (p.t === 'sticky') fixed += p.v; if (p.t === 'bombs') F.boost = true; }
+  for (const p of got){ if (p.t === 'spins') F.left += p.v; if (p.t === 'mult') F.mult = Math.max(F.mult, p.v); if (p.t === 'sticky') fixed += p.v; if (p.t === 'bombs') F.boost = true; }
   sfx('big'); $('pks').innerHTML = `Te llevas <b style="color:#3dff7a">${F.left} giros gratis</b>${F.mult > 1 ? `, <b style="color:var(--gold)">premios ×${F.mult}</b>` : ''}${fixed ? `, <b style="color:var(--gold)">${fixed} escudo${fixed > 1 ? 's' : ''} fijo${fixed > 1 ? 's' : ''}</b> desde el principio` : ''}${F.boost ? ' y <b style="color:#ff9d3b">más bombas 💣</b>' : ''}.<br><span style="color:var(--mu)">Cada escudo que caiga se queda pegado como comodín.</span>`;
   $('pkgo').classList.remove('hide'); await new Promise(r => $('pkgo').onclick = r); $('ov').classList.add('hide');
   FS = F; $('stk').innerHTML = ''; clearWin();
   while (F.st.size < fixed){ const k = (Math.random() * 5 | 0) + '-' + (Math.random() * 3 | 0); if (!F.st.has(k)){ F.st.add(k); const [r, row] = k.split('-').map(Number); addSticky(r, row, true); await sleep(350); } }
   $('fsbar').classList.remove('hide'); $('fsmult').textContent = F.mult > 1 ? `×${F.mult} · ` : ''; $('fsst').textContent = F.st.size; $('fst').textContent = '0'; lock(true);
   while (FS.left > 0){ FS.left--; $('fsn').textContent = FS.left; await doSpin(true); await sleep(900); }
+  if (FS.total < bet() * 10){ const extra = bet() * 10 - FS.total; msg(`🏟️ Premio mínimo del vestuario: +${extra.toLocaleString('es-ES')}`); sfx('coin'); setBal(bal + extra, 1); FS.total += extra; $('fst').textContent = FS.total.toLocaleString('es-ES'); await sleep(1300); }
   const tot = FS.total, B = bet(); FS = null; $('fsbar').classList.add('hide'); $('mach').classList.remove('hot'); lock(false); clearWin(); $('stk').innerHTML = '';
   sfx(tot ? 'big' : 'win'); if (tot >= B * 20) coins(60);
   await msgOv('FIN DEL BONO', `<div class="big">${tot.toLocaleString('es-ES')}</div><p>${tot ? `fichas ganadas (${Math.round(tot / B)}× tu apuesta)` : 'Esta vez no hubo suerte 😅'}</p><button class="btn gold" style="width:100%" data-close>Seguir</button>`);
@@ -425,7 +426,7 @@ $('paytab').onclick = () => { const lb = bet() / NL, f = n => (n * lb).toLocaleS
   $('ovb').innerHTML = `<div class="sheet"><h2 style="text-align:center">Premios</h2><p style="text-align:center;font-size:13px">Con tu apuesta de <b>${bet()}</b> (10 líneas de ${lb}). Cuentan seguidos desde la izquierda.</p>
     <table class="pt"><tr><td>${symHTML('ESC')}</td><td><b>Escudo de la peña</b>: comodín (sustituye a todos) y además paga esté donde esté (cuenta cada escudo, aunque caigan en el mismo rodillo): 5× <b>${(SCAT[5] * bet()).toLocaleString('es-ES')}</b> · 4× <b>${(SCAT[4] * bet()).toLocaleString('es-ES')}</b> · 3× <b>${(SCAT[3] * bet()).toLocaleString('es-ES')}</b><br>3 o más te llevan al <b>vestuario</b> y a los <b>giros gratis</b>.</td></tr>
     ${['CAN', 'COP', 'BOT', 'GUA', 'BAL', 'A', 'K', 'Q', 'J', '10'].map(row).join('')}</table>
-    <p style="font-size:13px"><b>Bono:</b> con 3 escudos entras al <b>vestuario</b>: eliges 3 de 9 escudos que esconden giros extra, premios ×2, escudos fijos o más bombas. Luego juegas los giros gratis: <b>cada escudo que cae se queda pegado</b> como comodín hasta el final. 💣 En cada giro con premio puede caer una bomba que multiplica ×2, ×3, ×5, ×10, ×25 o ×50. Con 3 escudos más, +5 giros.</p>
+    <p style="font-size:13px"><b>Bono:</b> con 3 escudos entras al <b>vestuario</b>: eliges 3 de 9 escudos que esconden hasta +10 giros, premios ×2 o ×3, escudos fijos o más bombas. Nunca te llevas menos de 10 veces tu apuesta. Luego juegas los giros gratis: <b>cada escudo que cae se queda pegado</b> como comodín hasta el final. 💣 En cada giro con premio puede caer una bomba que multiplica ×2, ×3, ×5, ×10, ×25 o ×50. Con 3 escudos más, +5 giros.</p>
     <button class="btn gold" style="width:100%" data-close>Cerrar</button></div>`;
   $('ov').classList.remove('hide'); $('ovb').querySelector('[data-close]').onclick = () => $('ov').classList.add('hide'); };
 

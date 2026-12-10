@@ -1,13 +1,15 @@
 // ════════════════════════════════════════════════════════════════
 //  PEÑA TERCER TIEMPO · v5
-//  Web pública de solo lectura + panel de administrador (PIN).
+//  Web pública de solo lectura + panel de administrador (cuenta de Firebase).
 //  Todos los datos viven en Firebase Realtime Database.
 // ════════════════════════════════════════════════════════════════
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getDatabase, ref, set, get, push, remove, update, onValue }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
-const db = getDatabase(initializeApp({
+const fbApp = initializeApp({
   apiKey: "AIzaSyCcoVMjTkWhIDaLS-fg1WgDnHo8eq97knU",
   authDomain: "pena3tiempo.firebaseapp.com",
   databaseURL: "https://pena3tiempo-default-rtdb.firebaseio.com",
@@ -15,7 +17,8 @@ const db = getDatabase(initializeApp({
   storageBucket: "pena3tiempo.firebasestorage.app",
   messagingSenderId: "933315277467",
   appId: "1:933315277467:web:5afbf225a5dddd82180c3e"
-}));
+});
+const db = getDatabase(fbApp), auth = getAuth(fbApp);
 
 // ── ESTADO ──────────────────────────────────────────────────────
 const S = { config:{}, players:{}, guests:{}, matches:{}, activeMatch:null, seasons:{}, events:{}, news:{}, caja:{}, sponsors:{} };
@@ -307,47 +310,55 @@ const BADGES = [
   onValue(ref(db, path), snap => {
     S[path] = snap.val() ?? (path === 'activeMatch' ? null : {});
     loaded.add(path); clearMemo();
-    if (path === 'config') checkStoredSession();
     if (path === 'activeMatch') checkGoal();
     render();
   }, err => { console.error(path, err); toast('⚠️ Error de conexión con la base de datos', 4000); });
 });
 
-// ── ADMIN (PIN) ─────────────────────────────────────────────────
-// El PIN se guarda cifrado (hash) y la sesión se recuerda 30 días en este móvil.
-const SESSION_KEY = 'p3t_admin';
-function setAdmin(on, hash){
+// ── ADMIN ───────────────────────────────────────────────────────
+// El admin entra con su cuenta (email y contraseña) de Firebase. La sesión se queda guardada
+// en el móvil hasta que pulse "Cerrar sesión". Las reglas de la base de datos solo dejan
+// escribir a las cuentas que estén en /admins, así que nadie más puede cambiar ni borrar nada.
+let ADMIN_USER = null;
+function setAdmin(on){
   IS_ADMIN = on;
-  try { on ? localStorage.setItem(SESSION_KEY, JSON.stringify({ h:hash, exp:Date.now() + 30*864e5 })) : localStorage.removeItem(SESSION_KEY); } catch {}
   const b = $('#hdr-admin'); b.classList.toggle('on', on); b.innerHTML = on ? '✓ Admin' : '🔒 Admin';
   if (!on && ['ajustes'].includes(UI.page)) location.hash = '#/inicio';
   render();
 }
-function checkStoredSession(){
-  let s; try { s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch {}
-  const valid = s && s.exp > Date.now() && S.config.adminPinHash && s.h === S.config.adminPinHash;
-  if (valid && !IS_ADMIN) setAdmin(true, s.h);
-  else if (!valid && IS_ADMIN && S.config.adminPinHash) setAdmin(false);
-}
+onAuthStateChanged(auth, async u => {
+  ADMIN_USER = u;
+  if (!u){ if (IS_ADMIN) setAdmin(false); return; }
+  let ok = false; try { ok = (await get(ref(db, 'admins/' + u.uid))).val() === true; } catch {}
+  if (!ok){ UI.loginNow = false; toast('⚠️ Esta cuenta no tiene permiso de administrador', 4000); await signOut(auth); return; }
+  setAdmin(true); if (UI.loginNow){ UI.loginNow = false; toast('✅ Modo administrador'); }
+  if (S.config.adminPinHash || S.config.adminPin) update(ref(db, 'config'), { adminPinHash: null, adminPin: null }).catch(() => {}); // el PIN ya no se usa
+});
+const AUTH_ERR = { 'auth/invalid-credential':'Email o contraseña incorrectos', 'auth/wrong-password':'Email o contraseña incorrectos', 'auth/user-not-found':'Email o contraseña incorrectos',
+  'auth/invalid-email':'Ese email no es válido', 'auth/too-many-requests':'Demasiados intentos. Espera unos minutos', 'auth/network-request-failed':'Sin conexión. Prueba otra vez' };
 function openLogin(){
   const b = openSheet('🔐 Acceso administrador', `
     <p class="mu small" style="margin-bottom:14px">Solo el administrador puede añadir jugadores, partidos y movimientos. El resto puede ver la web sin entrar.</p>
-    <div class="fg"><label class="fl">PIN</label><input class="inp" id="lg-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••" style="font-size:24px;letter-spacing:8px;text-align:center"></div>
-    <button class="btn primary full" id="lg-go">Entrar</button>`);
-  const inp = $('#lg-pin', b); setTimeout(() => inp.focus(), 250);
+    <div class="fg"><label class="fl">Email</label><input class="inp" id="lg-mail" type="email" autocomplete="username" inputmode="email" placeholder="tu@email.com"></div>
+    <div class="fg"><label class="fl">Contraseña</label><input class="inp" id="lg-pass" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+    <button class="btn primary full" id="lg-go">Entrar</button>
+    <button class="btn ghost full sm" style="margin-top:8px" id="lg-forgot">¿Has olvidado la contraseña?</button>
+    <p class="tiny mu center" style="margin-top:10px">Solo hace falta entrar una vez en cada móvil: se queda guardado.</p>`);
+  const mail = $('#lg-mail', b), pass = $('#lg-pass', b); setTimeout(() => mail.focus(), 250);
   const go = async () => {
-    const pin = inp.value.trim(); if (!pin) return;
-    if (!window.crypto?.subtle){ toast('⚠️ Abre la web con https://'); return; }
-    const c = (await get(ref(db, 'config'))).val() || {};
-    const h = await sha(pin);
-    const ok = c.adminPinHash ? h === c.adminPinHash : c.adminPin ? pin === String(c.adminPin) : pin === '1234';
-    if (!ok){ inp.value = ''; inp.style.borderColor = 'var(--bad)'; toast('❌ PIN incorrecto'); return; }
-    if (!c.adminPinHash) await update(ref(db, 'config'), { adminPinHash: h, adminPin: null }); // se pasa a formato cifrado
-    closeSheet(); setAdmin(true, h); toast('✅ Modo administrador');
-    if (!c.adminPinHash && !c.adminPin) setTimeout(() => toast('⚠️ Cambia el PIN 1234 en Más → Ajustes', 4500), 2600);
+    if (!mail.value.trim() || !pass.value) return;
+    $('#lg-go', b).disabled = true;
+    try { UI.loginNow = true; await signInWithEmailAndPassword(auth, mail.value.trim(), pass.value); closeSheet(); }
+    catch (e){ pass.value = ''; pass.style.borderColor = 'var(--bad)'; toast('❌ ' + (AUTH_ERR[e.code] || e.message), 3500); }
+    $('#lg-go', b).disabled = false;
   };
-  $('#lg-go', b).onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('#lg-go', b).onclick = go; pass.onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('#lg-forgot', b).onclick = async () => { const m = mail.value.trim(); if (!m){ toast('Escribe primero tu email'); mail.focus(); return; }
+    try { await sendPasswordResetEmail(auth, m); toast('📧 Te he mandado un email para poner una contraseña nueva', 4500); } catch (e){ toast('⚠️ ' + (AUTH_ERR[e.code] || e.message), 3500); } };
 }
+// Si alguna escritura se rechaza (sesión caducada, sin permiso…), avisar en vez de fallar en silencio
+window.addEventListener('unhandledrejection', e => { const m = String(e.reason?.message || e.reason || '');
+  if (/permission[_ ]denied/i.test(m)) toast('🔒 Sin permiso para guardar. Entra otra vez como administrador', 4500); });
 
 // ════════════════════════════════════════════════════════════════
 //  RENDER / NAVEGACIÓN
@@ -415,7 +426,7 @@ document.addEventListener('click', e => {
 });
 const needAdmin = fn => (...a) => { if (!IS_ADMIN){ toast('🔒 Solo el administrador'); return; } return fn(...a); };
 ACT.adminBtn = () => IS_ADMIN
-  ? confirmBox('¿Cerrar la sesión de administrador en este móvil?', 'Cerrar sesión', () => { setAdmin(false); toast('👋 Sesión cerrada'); }, false)
+  ? confirmBox('¿Cerrar la sesión de administrador en este móvil?', 'Cerrar sesión', async () => { await signOut(auth); toast('👋 Sesión cerrada'); }, false)
   : openLogin();
 ACT.go = p => { location.hash = '#/' + p; };
 
@@ -431,7 +442,7 @@ PAGES.inicio = () => {
     <div class="poster-bg ${S.config.heroPhoto ? '' : 'stripes'}" ${S.config.heroPhoto ? `style="background-image:url('${esc(S.config.heroPhoto)}')"` : ''}></div>
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
-      <div class="poster-club"><img src="/logo.jpg?v=26" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
+      <div class="poster-club"><img src="/logo.jpg?v=27" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
       <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
       <div class="poster-vs">
         <div class="pteam"><div class="pshirt">${shirt(PA.color)}</div><b>${esc(PA.name)}</b><small>${am?.scheduled ? plural(PA.players.length,'convocado') : ''}</small></div>
@@ -614,7 +625,7 @@ async function resultCanvas(m){
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 200, 10, W/2, 200, 560); g.addColorStop(0, 'rgba(245,194,43,.28)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // escudo
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=26'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=27'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 175, 112, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-112, 63, 224, 224); x.restore();
     x.lineWidth = 9; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 175, 114, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -657,7 +668,7 @@ async function seasonCanvas(s){
   let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.6, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 470, 10, W/2, 470, 520); g.addColorStop(0, 'rgba(245,194,43,.35)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=26'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=27'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 140, 84, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-84, 56, 168, 168); x.restore();
     x.lineWidth = 7; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 140, 86, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center';
@@ -1437,7 +1448,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v26<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v27<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -1966,10 +1977,10 @@ PAGES.ajustes = () => {
         : '<p class="tiny mu" style="margin-bottom:10px">Sube un MP3 y en la portada saldrá un botón 🔊 para ponerla. Suena solo si alguien lo pulsa, y se puede silenciar. Máximo 6 MB (unos 4-5 minutos).</p>'}
       <div class="row2"><button class="btn ghost" data-act="himnoUp">🎵 ${S.config.himno ? 'Cambiar canción' : 'Subir canción'}</button>${S.config.himno ? '<button class="btn danger" data-act="himnoDel">Quitar</button>' : '<span></span>'}</div>
       <p class="tiny mu" style="margin-top:8px">Usa una canción vuestra o una con permiso para usarla: la web es pública.</p></div>
-    <div class="card"><div class="h2" style="margin-top:0">PIN de administrador</div>
-      <div class="grid2"><input class="inp" type="password" inputmode="numeric" id="cf-p1" placeholder="Nuevo PIN" autocomplete="new-password"><input class="inp" type="password" inputmode="numeric" id="cf-p2" placeholder="Repetir" autocomplete="new-password"></div>
-      <p class="tiny mu" style="margin:8px 0 10px">Mínimo 4 cifras. Cambiarlo cierra la sesión en los demás móviles.</p>
-      <button class="btn ghost full" data-act="savePin">🔑 Cambiar PIN</button></div>
+    <div class="card"><div class="h2" style="margin-top:0">🔐 Cuenta de administrador</div>
+      <div class="alert ok" style="margin-bottom:10px">✅ <span>Has entrado como <b>${esc(ADMIN_USER?.email || '')}</b><br><span class="tiny">Solo las cuentas de administrador pueden cambiar o borrar datos.</span></span></div>
+      <button class="btn ghost full" data-act="resetPass">🔑 Cambiar contraseña</button>
+      <p class="tiny mu" style="margin-top:8px">Te llega un email con un enlace para poner una contraseña nueva.</p></div>
     <div class="card"><div class="h2" style="margin-top:0">Datos</div>
       <div class="alert ${backupOld() ? 'red' : 'ok'}" style="margin-bottom:10px">💾 <span>${S.config.lastBackup ? `Última copia: <b>${fDate(S.config.lastBackup)}</b>` : 'Todavía no has hecho ninguna copia'}</span></div>
       <button class="btn primary full" data-act="backup">⬇️ Descargar copia de seguridad</button>
@@ -1990,13 +2001,7 @@ ACT.saveCfg = needAdmin(async () => {
     teamA: { name: $('#cf-na').value.trim() || 'Morado', color: $('#cf-ca').value }, teamB: { name: $('#cf-nb').value.trim() || 'Amarillo', color: $('#cf-cb').value } });
   document.activeElement?.blur(); toast('✅ Ajustes guardados');
 });
-ACT.savePin = needAdmin(async () => {
-  const a = $('#cf-p1').value.trim(), b2 = $('#cf-p2').value.trim();
-  if (a.length < 4){ toast('⚠️ El PIN necesita 4 cifras o más'); return; }
-  if (a !== b2){ toast('⚠️ Los dos PIN no coinciden'); return; }
-  const h = await sha(a); setAdmin(true, h); // primero la sesión local, para no cerrarla al cambiar el PIN
-  await update(ref(db, 'config'), { adminPinHash: h, adminPin: null }); toast('🔑 PIN cambiado');
-});
+ACT.resetPass = needAdmin(async () => { try { await sendPasswordResetEmail(auth, ADMIN_USER.email); toast(`📧 Email enviado a ${ADMIN_USER.email}`, 4000); } catch (e){ toast('⚠️ ' + e.message, 4000); } });
 // Copia de seguridad: un archivo .json con todo (menos el PIN) que se puede volver a cargar
 const BACKUP_NODES = ['config','players','guests','matches','activeMatch','seasons','events','news','caja','gallery','sponsors'];
 async function downloadBackup(suffix=''){
@@ -2274,7 +2279,7 @@ async function baseCanvas(W, H){
 }
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 function glowAt(x, cx, cy, r, a = .3){ const g = x.createRadialGradient(cx, cy, 10, cx, cy, r); g.addColorStop(0, `rgba(245,194,43,${a})`); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=26'); if (!img) return;
+async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=27'); if (!img) return;
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore();
   x.lineWidth = Math.max(4, r / 14); x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.stroke(); }
 async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){

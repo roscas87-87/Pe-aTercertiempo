@@ -1,7 +1,7 @@
 // ── PEÑA TERCER TIEMPO · Service Worker ─────────────────────────
 // Red primero (datos siempre frescos) y copia en caché para abrir sin conexión.
-const CACHE = 'pena3t-v33';
-const ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/logo.jpg', '/logo-256.jpg', '/favicon.png', '/icon-192.png', '/manifest.webmanifest'];
+const CACHE = 'pena3t-v34';
+const ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/logo.jpg', '/logo-256.jpg', '/favicon.png', '/icon-192.png', '/manifest.webmanifest', '/juego.html'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

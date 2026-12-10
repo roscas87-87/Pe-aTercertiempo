@@ -572,3 +572,10 @@ details.dt2[open] summary::before{content:'▾ '}
 .bitem small{font-size:9.5px}
 .fut-tr{font-size:11px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Juego de penaltis */
+.juego-cta{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;border-color:rgba(61,255,122,.35);background:linear-gradient(120deg,rgba(22,82,31,.55),rgba(20,7,10,.2))}
+.juego-cta .jc-ic{font-size:28px;line-height:1}
+.juego-cta b{display:block;font-size:15px}
+.juego-cta small{display:block;color:#cfe9d4;font-size:12px;margin-top:2px}
+.juego-cta .jc-go{margin-left:auto;font-weight:800;color:#3dff7a;white-space:nowrap}

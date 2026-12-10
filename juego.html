@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14070a">
+<link rel="icon" href="/favicon.png">
+<title>Tanda de penaltis · Peña Tercer Tiempo</title>
+<meta name="claude:search" content="Minijuego de tanda de penaltis para el móvil: apuntas a la portería, paras la barra de potencia en el punto justo y chutas contra un portero que se tira. Estadio de noche con césped, red y afición. Cinco tiros por tanda, marcador y récord.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grito de grada antes del partido, corto y con nervio
+   IDEA: el último minuto en el punto de penalti de un estadio de barrio de noche
+   PICTURE: el propio juego: portería, portero, balón y focos, ocupando la pantalla
+   COLOUR and TYPE: granate del escudo, oro, césped verde; Bebas Neue para gritos, Inter para lo demás
+   LAYOUT: título pequeño, juego grande, controles y marcador debajo */
+:root{color-scheme:dark;--bg:#120708;--ink:#f8f2ee;--mu:#bfaeb2;--gold:#f5c22b;--red:#e2272f;--grass:#1f6b2e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#3a0d14,var(--bg) 60%);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:480px;margin:0 auto;padding:14px 12px 28px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.top img{width:42px;height:42px;border-radius:50%;border:2px solid var(--gold)}
+.top h1{font:400 30px/1 'Bebas Neue',Impact,sans-serif;letter-spacing:1px;margin:0}
+.top h1{white-space:nowrap;font-size:clamp(26px,8vw,32px)}
+.top>div{min-width:0}
+.top .back{margin-left:auto;align-self:center;color:var(--gold);font-weight:800;font-size:13px;text-decoration:none;border:1px solid rgba(245,194,43,.4);border-radius:999px;padding:7px 12px;white-space:nowrap}
+.top small{display:block;font-size:12px;color:var(--mu);font-weight:700;letter-spacing:.3px}
+.stage{position:relative;border-radius:20px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(245,194,43,.25);touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:auto}
+.hud{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.dots{display:flex;gap:6px}
+.dots i{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.25);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800}
+.dots i.g{background:#1e9e4a;border-color:#1e9e4a}.dots i.f{background:#a3121a;border-color:#a3121a}.dots i.now{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,194,43,.25)}
+.score{font:400 34px/1 'Bebas Neue',Impact,sans-serif;color:var(--gold)}
+.rec{font-size:12px;color:var(--mu);font-weight:700;text-align:right}
+.help{margin:10px 0 0;color:var(--mu);font-size:14px;text-align:center;min-height:42px}
+.row{display:flex;gap:8px;margin-top:10px}
+button{font:800 15px Inter,sans-serif;border-radius:14px;min-height:46px;padding:0 16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer}
+button.main{flex:1;background:linear-gradient(180deg,#ffd75a,var(--gold));color:#2b1d00;border:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.over{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:rgba(10,4,5,.78);backdrop-filter:blur(3px)}
+.over.on{display:flex}
+.over b{font:400 clamp(44px,13vw,60px)/1 'Bebas Neue',Impact,sans-serif;color:var(--gold);letter-spacing:1px}
+.over p{margin:6px 0 16px;font-weight:700}
+.over .msg{font-size:15px;color:var(--mu);font-weight:600;max-width:300px}
+</style>
+<div class="wrap">
+  <div class="top"><img src="/logo-256.jpg" alt="Escudo de la peña"><div><h1>Penaltis</h1><small>Calentamiento del jueves</small></div><a class="back" href="/#/inicio">← Volver</a></div>
+  <div class="stage" id="stage">
+    <canvas id="cv" width="720" height="1040" aria-label="Campo de juego: portería, portero y balón"></canvas>
+    <div class="over on" id="intro"><b>¿Preparado?</b><p>5 penaltis. El portero mejora con cada gol.</p>
+      <div class="msg">1. Toca en la portería donde quieras tirar.<br>2. Toca otra vez para parar la barra: <b style="font:inherit;color:#7CFF9A">en el verde, tiro perfecto</b>.</div>
+      <div class="row" style="width:100%;max-width:300px;margin-top:18px"><button class="main" id="go">⚽ Empezar</button></div></div>
+    <div class="over" id="end"><b id="endScore">3/5</b><p id="endTitle">¡Buena tanda!</p><div class="msg" id="endMsg"></div>
+      <div class="row" style="width:100%;max-width:320px;margin-top:18px"><button class="main" id="again">🔁 Otra tanda</button><button id="share">📋 Copiar</button></div></div>
+  </div>
+  <div class="hud"><div class="dots" id="dots"></div><div><div class="score" id="sc">0</div></div><div class="rec">Récord<br><span id="best">–</span></div></div>
+  <p class="help" id="help">Toca en la portería para apuntar</p>
+  <div class="row"><button id="snd" aria-pressed="true">🔊 Sonido</button><button id="reset">↺ Reiniciar</button></div>
+</div>
+<script>
+{
+const cv = document.getElementById('cv'), x = cv.getContext('2d'), W = 360, H = 520; x.scale(2, 2);
+const $ = id => document.getElementById(id);
+const G = { l: 70, r: 290, top: 110, bot: 200 }, SPOT = { x: 180, y: 425 }, N = 5;
+let st, best = 0, soundOn = true, ac = null, last = performance.now();
+try { best = +localStorage.getItem('p3t_penaltis_best') || 0; } catch {}
+$('best').textContent = best ? best + '/' + N : '–';
+const crowd = Array.from({ length: 260 }, () => ({ x: Math.random() * W, y: 6 + Math.random() * 66, c: ['#e2272f', '#f5c22b', '#fff', '#8b5cf6', '#1e9e4a', '#ffb3b6'][Math.random() * 6 | 0], p: Math.random() * 6 }));
+function newGame(){ st = { shots: [], level: 0, phase: 'aim', aim: null, meter: 0, mDir: 1, ball: null, keeper: { x: 180, y: 200, rot: 0, tx: 180, ty: 200 }, msg: null, parts: [], net: 0, shake: 0 }; dots(); help('Toca en la portería para apuntar'); $('sc').textContent = '0'; }
+function dots(){ $('dots').innerHTML = Array.from({ length: N }, (_, i) => { const s = st.shots[i]; return `<i class="${s === true ? 'g' : s === false ? 'f' : i === st.shots.length ? 'now' : ''}">${s === true ? '✓' : s === false ? '✕' : ''}</i>`; }).join(''); }
+const help = t => { $('help').textContent = t; };
+// ── sonido (todo generado, sin archivos)
+function A(){ if (!soundOn) return null; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { return null; } return ac; }
+function noise(dur){ const a = A(); const b = a.createBuffer(1, a.sampleRate * dur, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = a.createBufferSource(); s.buffer = b; return s; }
+function env(g, t0, a, peak, d){ g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d); }
+function sfx(k){ const a = A(); if (!a) return; const t = a.currentTime, g = a.createGain(); g.connect(a.destination);
+  if (k === 'kick'){ const o = a.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + .12); o.connect(g); env(g, t, .005, .9, .14); o.start(t); o.stop(t + .2); }
+  if (k === 'whistle'){ const o = a.createOscillator(), l = a.createOscillator(), lg = a.createGain(); o.frequency.value = 2900; l.frequency.value = 32; lg.gain.value = 140; l.connect(lg).connect(o.frequency); o.connect(g); env(g, t, .02, .18, .45); o.start(t); l.start(t); o.stop(t + .5); l.stop(t + .5); }
+  if (k === 'roar' || k === 'net'){ const s = noise(k === 'roar' ? 2.4 : .4), f = a.createBiquadFilter(); f.type = k === 'roar' ? 'lowpass' : 'bandpass'; f.frequency.value = k === 'roar' ? 1100 : 2400; s.connect(f).connect(g); env(g, t, k === 'roar' ? .18 : .01, k === 'roar' ? .55 : .25, k === 'roar' ? 2 : .35); s.start(t); }
+  if (k === 'ooh'){ [0, 7].forEach(dt => { const o = a.createOscillator(), f = a.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(300 + dt, t); o.frequency.exponentialRampToValueAtTime(190 + dt, t + .7); f.type = 'lowpass'; f.frequency.value = 700; o.connect(f).connect(g); o.start(t); o.stop(t + .8); }); env(g, t, .08, .12, .65); }
+  if (k === 'post'){ [880, 1420, 2210].forEach(fq => { const o = a.createOscillator(); o.frequency.value = fq; o.connect(g); o.start(t); o.stop(t + .7); }); env(g, t, .003, .25, .6); }
+}
+// ── dibujo
+function rr(X, Y, w, h, r){ x.beginPath(); x.roundRect ? x.roundRect(X, Y, w, h, r) : x.rect(X, Y, w, h); }
+function scene(t){
+  let g = x.createLinearGradient(0, 0, 0, 170); g.addColorStop(0, '#07040a'); g.addColorStop(1, '#2a0c12'); x.fillStyle = g; x.fillRect(0, 0, W, 170);
+  crowd.forEach(p => { x.globalAlpha = .55 + .35 * Math.sin(t / 300 + p.p) * (st?.msg?.goal ? 1.6 : .3); x.fillStyle = p.c; x.fillRect(p.x, p.y + (st?.msg?.goal ? Math.sin(t / 90 + p.p) * 2 : 0), 2.4, 3); }); x.globalAlpha = 1;
+  [[30, 0], [330, 0]].forEach(([fx]) => { const lg = x.createRadialGradient(fx, 8, 2, fx, 8, 70); lg.addColorStop(0, 'rgba(255,250,220,.9)'); lg.addColorStop(1, 'rgba(255,250,220,0)'); x.fillStyle = lg; x.fillRect(fx - 70, 0, 140, 80); });
+  x.fillStyle = '#3a0d14'; x.fillRect(0, 76, W, 18); x.fillStyle = '#f5c22b'; x.font = '800 9px Inter,sans-serif'; x.textAlign = 'center';
+  for (let i = 0; i < 4; i++) x.fillText('PEÑA TERCER TIEMPO  ·  3TIEMPOSFC.ES', 60 + i * 240 - ((t / 40) % 240), 88);
+  g = x.createLinearGradient(0, 94, 0, 172); g.addColorStop(0, '#0d2a12'); g.addColorStop(1, '#16521f'); x.fillStyle = g; x.fillRect(0, 94, W, 78);
+  g = x.createLinearGradient(0, 172, 0, H); g.addColorStop(0, '#16521f'); g.addColorStop(1, '#2a8a3b'); x.fillStyle = g; x.fillRect(0, 172, W, H - 172);
+  for (let i = 0; i < 9; i++){ const y0 = 172 + Math.pow(i / 9, 1.6) * (H - 172), y1 = 172 + Math.pow((i + .5) / 9, 1.6) * (H - 172); x.fillStyle = 'rgba(255,255,255,.045)'; x.fillRect(0, y0, W, y1 - y0); }
+  x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(0, 200); x.lineTo(W, 200); x.stroke();
+  x.beginPath(); x.moveTo(40, 200); x.lineTo(14, 340); x.lineTo(346, 340); x.lineTo(320, 200); x.stroke();
+  x.beginPath(); x.moveTo(108, 200); x.lineTo(98, 245); x.lineTo(262, 245); x.lineTo(252, 200); x.stroke();
+  x.beginPath(); x.ellipse(180, 340, 58, 22, 0, 0, Math.PI); x.stroke();
+  x.fillStyle = '#fff'; x.beginPath(); x.ellipse(SPOT.x, SPOT.y + 6, 5, 2.5, 0, 0, Math.PI * 2); x.fill();
+}
+function goal(){
+  const bul = st.net;
+  x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(G.l + 12, G.top - 16, G.r - G.l - 24, G.bot - G.top + 16);
+  x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 1;
+  for (let i = 0; i <= 22; i++){ const X = G.l + 6 + i * (G.r - G.l - 12) / 22; x.beginPath(); x.moveTo(X, G.top - 12); x.quadraticCurveTo(X + (bul ? (X - st.netX) * -.02 * bul : 0), (G.top + G.bot) / 2 - bul * 6, X, G.bot); x.stroke(); }
+  for (let j = 0; j <= 9; j++){ const Y = G.top - 12 + j * (G.bot - G.top + 12) / 9; x.beginPath(); x.moveTo(G.l + 6, Y); x.lineTo(G.r - 6, Y); x.stroke(); }
+  x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 6; x.fillRect(G.l - 5, G.top - 5, 6, G.bot - G.top + 5); x.fillRect(G.r - 1, G.top - 5, 6, G.bot - G.top + 5); x.fillRect(G.l - 5, G.top - 5, G.r - G.l + 10, 6); x.shadowBlur = 0;
+}
+function keeper(){
+  const k = st.keeper; x.save(); x.translate(k.x, k.y); x.rotate(k.rot);
+  x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.ellipse(0, 2, 20, 4, 0, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#1b1b1b'; rr(-11, -26, 9, 26, 3); x.fill(); rr(2, -26, 9, 26, 3); x.fill();
+  x.fillStyle = '#16a34a'; rr(-15, -60, 30, 36, 8); x.fill(); x.fillStyle = '#f5c22b'; x.fillRect(-15, -45, 30, 5);
+  x.strokeStyle = '#16a34a'; x.lineWidth = 8; x.lineCap = 'round'; const up = st.phase === 'fly' ? 1 : .35;
+  x.beginPath(); x.moveTo(-12, -54); x.lineTo(-28, -54 - 22 * up); x.moveTo(12, -54); x.lineTo(28, -54 - 22 * up); x.stroke();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(-29, -56 - 22 * up, 6, 0, 7); x.arc(29, -56 - 22 * up, 6, 0, 7); x.fill();
+  x.fillStyle = '#e8b48a'; x.beginPath(); x.arc(0, -70, 10, 0, 7); x.fill(); x.fillStyle = '#2b1a12'; x.beginPath(); x.arc(0, -73, 10, Math.PI, 0); x.fill();
+  x.restore();
+}
+function ball(bx, by, s, rot){
+  const R = 14;
+  x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(bx, (st.ball ? st.ball.gy : by) + 11 * s, 13 * s, 4 * s, 0, 0, 7); x.fill();
+  x.save(); x.translate(bx, by); x.scale(s, s);
+  x.beginPath(); x.arc(0, 0, R, 0, 7); x.fillStyle = '#f7f7f5'; x.fill(); x.save(); x.clip();
+  x.rotate(rot);
+  const pent = (cx, cy, r, a0) => { x.beginPath(); for (let i = 0; i < 5; i++){ const a = a0 + i * 1.2566 - Math.PI / 2; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } x.closePath(); };
+  // costuras: del pentágono central a los de alrededor
+  x.strokeStyle = 'rgba(40,40,40,.55)'; x.lineWidth = .9; x.beginPath();
+  for (let i = 0; i < 5; i++){ const a = i * 1.2566 - Math.PI / 2, b = a + .6283;
+    x.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); x.lineTo(Math.cos(a) * 8.6, Math.sin(a) * 8.6);
+    x.moveTo(Math.cos(b) * 12.2, Math.sin(b) * 12.2); x.lineTo(Math.cos(b) * 16, Math.sin(b) * 16); }
+  x.stroke();
+  x.fillStyle = '#161616'; pent(0, 0, 5.2, 0); x.fill();
+  for (let i = 0; i < 5; i++){ const a = i * 1.2566 - Math.PI / 2 + .6283; pent(Math.cos(a) * 13.4, Math.sin(a) * 13.4, 5, a + Math.PI / 2 + .6283); x.fill(); }
+  x.restore();
+  // volumen: luz arriba-izquierda, sombra abajo-derecha
+  let g = x.createRadialGradient(-5, -6, 1, 0, 0, R); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.45, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.42)');
+  x.beginPath(); x.arc(0, 0, R, 0, 7); x.fillStyle = g; x.fill();
+  x.lineWidth = 1; x.strokeStyle = 'rgba(0,0,0,.45)'; x.stroke();
+  x.restore();
+}
+function hudAim(t){
+  if (st.aim){ const a = st.aim; x.strokeStyle = '#f5c22b'; x.lineWidth = 2.5; x.beginPath(); x.arc(a.x, a.y, 10 + Math.sin(t / 120) * 1.5, 0, 7); x.moveTo(a.x - 16, a.y); x.lineTo(a.x + 16, a.y); x.moveTo(a.x, a.y - 16); x.lineTo(a.x, a.y + 16); x.stroke(); }
+  if (st.phase === 'power'){
+    const X = 40, Y = 486, w = 280, h = 16; rr(X - 3, Y - 3, w + 6, h + 6, 10); x.fillStyle = 'rgba(0,0,0,.6)'; x.fill();
+    const gg = x.createLinearGradient(X, 0, X + w, 0); gg.addColorStop(0, '#a3121a'); gg.addColorStop(.38, '#f5c22b'); gg.addColorStop(.5, '#3dff7a'); gg.addColorStop(.62, '#f5c22b'); gg.addColorStop(1, '#a3121a');
+    rr(X, Y, w, h, 8); x.fillStyle = gg; x.fill(); x.fillStyle = '#fff'; x.fillRect(X + st.meter * w - 2, Y - 6, 4, h + 12);
+    x.fillStyle = '#fff'; x.font = '800 11px Inter,sans-serif'; x.textAlign = 'center'; x.fillText('¡TOCA EN EL VERDE!', W / 2, Y - 10);
+  }
+}
+function banner(t){
+  const m = st.msg; if (!m) return; const k = Math.min(1, (t - m.t0) / 220);
+  x.save(); x.translate(W / 2, 290); x.scale(.5 + .5 * k + (m.goal ? Math.sin((t - m.t0) / 80) * .02 : 0), .5 + .5 * k); x.textAlign = 'center';
+  x.font = `400 ${m.big ? 72 : 56}px 'Bebas Neue',Impact,sans-serif`; x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,.65)'; x.strokeText(m.txt, 0, 0); x.fillStyle = m.goal ? '#f5c22b' : '#fff'; x.fillText(m.txt, 0, 0);
+  if (m.sub){ x.font = '800 14px Inter,sans-serif'; x.fillStyle = '#fff'; x.lineWidth = 4; x.strokeText(m.sub, 0, 30); x.fillText(m.sub, 0, 30); }
+  x.restore();
+}
+// ── lógica
+const ease = q => 1 - Math.pow(1 - q, 3);
+function shoot(){
+  const a = st.aim, m = st.meter, off = Math.abs(m - .5), lv = st.level;
+  const err = off < .07 ? 3 : off * 95, ang = Math.random() * Math.PI * 2;
+  let tx = a.x + Math.cos(ang) * err * 1.1, ty = a.y + Math.sin(ang) * err * .8 - (m > .5 ? off * 60 : 0);
+  ty = Math.min(ty, G.bot - 6);
+  const speed = off < .07 ? 1 : 1 + off * 1.6, dur = 460 * speed;
+  const zone = tx < 150 ? -1 : tx > 210 ? 1 : 0, read = Math.random() < .3 + lv * .1, stay = Math.random() < .14;
+  const kz = read ? zone : stay ? 0 : [-1, 0, 1][Math.random() * 3 | 0];
+  const kx = kz === 0 ? 180 + (Math.random() - .5) * 20 : 180 + kz * (52 + Math.random() * 28), ky = kz === 0 ? 200 : 200 - (ty < 150 && read ? 30 : 6);
+  st.keeper.tx = kx; st.keeper.ty = ky; st.keeper.trot = kz * 1.15;
+  st.ball = { x0: SPOT.x, y0: SPOT.y, tx, ty, t0: performance.now(), dur, gy: SPOT.y, rot: 0, kx, kz, reach: 40 + lv * 4 + (speed > 1.25 ? 10 : 0) };
+  st.phase = 'fly'; sfx('kick'); help('');
+}
+function resolve(){
+  const b = st.ball, tx = b.tx, ty = b.ty;
+  const post = (Math.abs(tx - G.l) < 6 || Math.abs(tx - G.r) < 6) && ty > G.top - 6 || Math.abs(ty - G.top) < 6 && tx > G.l - 6 && tx < G.r + 6;
+  const out = tx < G.l || tx > G.r || ty < G.top;
+  const kd = Math.hypot((tx - st.keeper.x) / (b.reach * (b.kz ? 1.25 : 1)), (ty - (st.keeper.y - 40)) / (b.reach * 1.05));
+  let res;
+  if (post) res = { txt: '¡Al palo!', sub: 'Tan cerca…', goal: false, s: 'post' };
+  else if (out) res = { txt: ty < G.top ? '¡A las nubes!' : '¡Fuera!', sub: ty < G.top ? 'Demasiada potencia' : 'Se te fue de lado', goal: false, s: 'ooh' };
+  else if (kd < 1) res = { txt: '¡Paradón!', sub: 'El portero la adivinó', goal: false, s: 'ooh' };
+  else res = { txt: '¡GOOOL!', sub: ['¡Por la escuadra!', '¡Imparable!', '¡Qué frialdad!', '¡A la red!'][Math.random() * 4 | 0], goal: true, big: true, s: 'roar' };
+  st.shots.push(res.goal); if (res.goal){ st.level++; st.net = 1; st.netX = tx; sfx('net'); burst(tx, ty); try { navigator.vibrate?.(80); } catch {} } else st.shake = 1;
+  sfx(res.s); st.msg = { ...res, t0: performance.now() }; st.phase = 'result';
+  const sc = st.shots.filter(Boolean).length; $('sc').textContent = sc; dots();
+  setTimeout(() => { st.msg = null; if (st.shots.length >= N) return finish(); reset1(); }, 1500);
+}
+function reset1(){ st.phase = 'aim'; st.aim = null; st.ball = null; st.keeper = { x: 180, y: 200, rot: 0, tx: 180, ty: 200, trot: 0 }; help(`Penalti ${st.shots.length + 1} de ${N} · toca en la portería para apuntar`); sfx('whistle'); }
+function finish(){
+  const sc = st.shots.filter(Boolean).length; st.phase = 'end';
+  if (sc > best){ best = sc; try { localStorage.setItem('p3t_penaltis_best', best); } catch {} $('best').textContent = best + '/' + N; }
+  const T = [['Hoy no es tu día', 'Mejor de portero el jueves 😅'], ['Flojito…', 'Calienta un poco más antes del partido'], ['Se puede mejorar', 'Concentración y al verde'], ['¡Buena tanda!', 'Listo para el jueves'], ['¡Crack!', 'Pichichi en potencia'], ['¡PERFECTO!', 'El portero aún te busca 🔥']][sc];
+  $('endScore').textContent = sc + '/' + N; $('endTitle').textContent = T[0]; $('endMsg').textContent = T[1] + (sc === best && sc > 0 ? ' · ¡Nuevo récord!' : '');
+  $('end').classList.add('on'); help('');
+}
+function burst(px, py){ for (let i = 0; i < 46; i++) st.parts.push({ x: px, y: py, vx: (Math.random() - .5) * 5, vy: -Math.random() * 4 - 1, c: ['#f5c22b', '#e2272f', '#fff'][i % 3], l: 1 }); }
+// ── bucle
+function frame(t){
+  const dt = Math.min(40, t - last); last = t;
+  x.save(); if (st.shake > 0){ x.translate((Math.random() - .5) * 6 * st.shake, 0); st.shake = Math.max(0, st.shake - dt / 300); }
+  scene(t); goal();
+  const k = st.keeper;
+  if (st.phase === 'fly' || st.phase === 'result'){ const q = Math.min(1, Math.max(0, (t - st.ball.t0 - 70) / (st.ball.dur * .9))); k.x = 180 + (k.tx - 180) * ease(q); k.y = 200 + (k.ty - 200) * ease(q) - Math.sin(q * Math.PI) * 18 * Math.abs(k.trot ? 1 : .3); k.rot = k.trot * ease(q); }
+  else if (st.phase === 'aim' || st.phase === 'power'){ k.x = 180 + Math.sin(t / 260) * 6; }
+  keeper();
+  if (st.ball){ const b = st.ball, q = Math.min(1, (t - b.t0) / b.dur), e = ease(q);
+    const bx = b.x0 + (b.tx - b.x0) * e, by = b.y0 + (b.ty - b.y0) * e - Math.sin(q * Math.PI) * 28; b.gy = b.y0 + (Math.min(b.ty, G.bot) - b.y0) * e + 12; b.rot += dt * .02;
+    ball(bx, by, 1 - .5 * e, b.rot); if (q >= 1 && st.phase === 'fly') resolve();
+  } else ball(SPOT.x, SPOT.y - 8, 1, 0);
+  if (st.phase === 'power'){ st.meter += st.mDir * dt * (.0011 + st.level * .00012); if (st.meter > 1 || st.meter < 0){ st.mDir *= -1; st.meter = Math.max(0, Math.min(1, st.meter)); } }
+  if (st.net > 0) st.net = Math.max(0, st.net - dt / 700);
+  hudAim(t);
+  st.parts = st.parts.filter(p => (p.l -= dt / 1200) > 0); st.parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .12; x.globalAlpha = p.l; x.fillStyle = p.c; x.fillRect(p.x, p.y, 4, 4); }); x.globalAlpha = 1;
+  banner(t); x.restore();
+  requestAnimationFrame(frame);
+}
+// ── controles
+function pt(e){ const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+cv.addEventListener('pointerdown', e => {
+  if ($('intro').classList.contains('on') || $('end').classList.contains('on')) return;
+  e.preventDefault(); A();
+  if (st.phase === 'aim'){ const p = pt(e); if (p.y > 260){ help('Toca dentro de la portería, arriba'); return; }
+    st.aim = { x: Math.max(G.l - 20, Math.min(G.r + 20, p.x)), y: Math.max(G.top - 25, Math.min(G.bot - 8, p.y)) }; st.phase = 'power'; st.meter = 0; st.mDir = 1; help('¡Ahora toca para parar la barra en el verde!'); }
+  else if (st.phase === 'power') shoot();
+});
+$('go').onclick = () => { $('intro').classList.remove('on'); A(); newGame(); reset1(); };
+$('again').onclick = () => { $('end').classList.remove('on'); newGame(); reset1(); };
+$('reset').onclick = () => { $('end').classList.remove('on'); $('intro').classList.remove('on'); newGame(); reset1(); };
+$('snd').onclick = () => { soundOn = !soundOn; $('snd').textContent = soundOn ? '🔊 Sonido' : '🔇 Sin sonido'; $('snd').setAttribute('aria-pressed', soundOn); };
+$('share').onclick = async () => { const sc = st.shots.filter(Boolean).length, txt = `⚽ Tanda de penaltis de la Peña Tercer Tiempo: he metido ${sc}/${N} ${'🟢'.repeat(sc)}${'🔴'.repeat(N - sc)}. ¿Quién me supera antes del jueves?`;
+  try { await navigator.clipboard.writeText(txt); $('share').textContent = '✅ Copiado'; } catch { $('endMsg').textContent = txt; } setTimeout(() => $('share').textContent = '📋 Copiar', 1800); };
+newGame(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

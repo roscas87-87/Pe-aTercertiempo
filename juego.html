@@ -49,6 +49,20 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .over.on{display:flex}
 .over b{font:400 clamp(44px,13vw,60px)/1 'Bebas Neue',Impact,sans-serif;color:var(--gold);letter-spacing:1px}
 .over p{margin:6px 0 16px;font-weight:700}
+.over input{width:100%;max-width:300px;font:700 16px Inter,sans-serif;padding:12px 14px;border-radius:12px;border:1px solid rgba(245,194,43,.45);background:rgba(0,0,0,.45);color:#fff;margin-top:14px;text-align:center}
+.over input:focus{outline:2px solid var(--gold)}
+.pts{font-size:13px;color:var(--mu);font-weight:800;margin-top:-8px}
+#rank{justify-content:flex-start;padding-top:22px;overflow:auto}
+.tabs{display:flex;gap:6px;margin:10px 0 8px}
+.tabs button{min-height:34px;font-size:13px;padding:0 14px;border-radius:999px}
+.tabs button.on{background:var(--gold);color:#2b1d00;border-color:var(--gold)}
+.rk{width:100%;max-width:320px;list-style:none;margin:0;padding:0;text-align:left}
+.rk li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.05);margin-bottom:5px;font-weight:700;font-size:15px}
+.rk li.me{outline:2px solid var(--gold)}
+.rk .po{width:26px;text-align:center;font-weight:800;color:var(--mu)}
+.rk .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .gs{color:var(--mu);font-size:13px}
+.rk .pp{color:var(--gold);font:400 22px/1 'Bebas Neue',Impact,sans-serif;min-width:44px;text-align:right}
 .over .msg{font-size:15px;color:var(--mu);font-weight:600;max-width:300px}
 </style>
 <div class="wrap">
@@ -56,14 +70,18 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   <div class="stage" id="stage">
     <canvas id="cv" width="720" height="1040" aria-label="Campo de juego: portería, portero y balón"></canvas>
     <div class="over on" id="intro"><b>¿Preparado?</b><p>5 penaltis. El portero mejora con cada gol.</p>
-      <div class="msg">1. Toca en la portería donde quieras tirar.<br>2. Toca otra vez para parar la barra: <b style="font:inherit;color:#7CFF9A">en el verde, tiro perfecto</b>.</div>
-      <div class="row" style="width:100%;max-width:300px;margin-top:18px"><button class="main" id="go">⚽ Empezar</button></div></div>
-    <div class="over" id="end"><b id="endScore">3/5</b><p id="endTitle">¡Buena tanda!</p><div class="msg" id="endMsg"></div>
-      <div class="row" style="width:100%;max-width:320px;margin-top:18px"><button class="main" id="again">🔁 Otra tanda</button><button id="share">📋 Copiar</button></div></div>
+      <div class="msg">1. Toca en la portería donde quieras tirar.<br>2. Toca otra vez para parar la barra: <b style="font:inherit;color:#7CFF9A">en el verde, tiro perfecto</b>.<br>Gol 100 · perfecto +30 · por la escuadra +20</div>
+      <div class="row" style="width:100%;max-width:300px;margin-top:18px"><button class="main" id="go">⚽ Empezar</button><button id="rkIntro" aria-label="Ver ranking">🏆</button></div></div>
+    <div class="over" id="end"><b id="endScore">3/5</b><div class="pts" id="endPts"></div><p id="endTitle">¡Buena tanda!</p><div class="msg" id="endMsg"></div>
+      <input id="nm" maxlength="20" placeholder="Tu nombre para el ranking" autocomplete="nickname" enterkeyhint="done"><div class="row" style="width:100%;max-width:300px"><button class="main" id="save">🏆 Guardar en el ranking</button></div>
+      <div class="row" style="width:100%;max-width:320px;margin-top:18px"><button id="again">🔁 Otra tanda</button><button id="share">📋 Copiar</button></div></div>
+    <div class="over" id="rank"><b style="font-size:44px">🏆 Ranking</b><div class="tabs"><button id="tW" class="on">Esta semana</button><button id="tA">Siempre</button></div>
+      <ul class="rk" id="rkList"><li>Cargando…</li></ul>
+      <div class="row" style="width:100%;max-width:320px;margin-top:10px"><button class="main" id="rkPlay">⚽ Jugar</button><button id="rkClose">Cerrar</button></div></div>
   </div>
-  <div class="hud"><div class="dots" id="dots"></div><div><div class="score" id="sc">0</div></div><div class="rec">Récord<br><span id="best">–</span></div></div>
+  <div class="hud"><div class="dots" id="dots"></div><div style="text-align:center"><div class="score" id="sc">0</div><div class="rec" style="text-align:center">puntos</div></div><div class="rec">Récord<br><span id="best">–</span></div></div>
   <p class="help" id="help">Toca en la portería para apuntar</p>
-  <div class="row"><button id="snd" aria-pressed="true">🔊 Sonido</button><button id="reset">↺ Reiniciar</button></div>
+  <div class="row"><button id="snd" aria-pressed="true">🔊 Sonido</button><button id="reset">↺ Reiniciar</button><button id="rkBtn">🏆 Ranking</button></div>
 </div>
 <script>
 {
@@ -74,7 +92,7 @@ let st, best = 0, soundOn = true, ac = null, last = performance.now();
 try { best = +localStorage.getItem('p3t_penaltis_best') || 0; } catch {}
 $('best').textContent = best ? best + '/' + N : '–';
 const crowd = Array.from({ length: 260 }, () => ({ x: Math.random() * W, y: 6 + Math.random() * 66, c: ['#e2272f', '#f5c22b', '#fff', '#8b5cf6', '#1e9e4a', '#ffb3b6'][Math.random() * 6 | 0], p: Math.random() * 6 }));
-function newGame(){ st = { shots: [], level: 0, phase: 'aim', aim: null, meter: 0, mDir: 1, ball: null, keeper: { x: 180, y: 200, rot: 0, tx: 180, ty: 200 }, msg: null, parts: [], net: 0, shake: 0 }; dots(); help('Toca en la portería para apuntar'); $('sc').textContent = '0'; }
+function newGame(){ st = { shots: [], pts: 0, saved: false, level: 0, phase: 'aim', aim: null, meter: 0, mDir: 1, ball: null, keeper: { x: 180, y: 200, rot: 0, tx: 180, ty: 200 }, msg: null, parts: [], net: 0, shake: 0 }; dots(); help('Toca en la portería para apuntar'); $('sc').textContent = '0'; }
 function dots(){ $('dots').innerHTML = Array.from({ length: N }, (_, i) => { const s = st.shots[i]; return `<i class="${s === true ? 'g' : s === false ? 'f' : i === st.shots.length ? 'now' : ''}">${s === true ? '✓' : s === false ? '✕' : ''}</i>`; }).join(''); }
 const help = t => { $('help').textContent = t; };
 // ── sonido (todo generado, sin archivos)
@@ -175,7 +193,7 @@ function shoot(){
   const kz = read ? zone : stay ? 0 : [-1, 0, 1][Math.random() * 3 | 0];
   const kx = kz === 0 ? 180 + (Math.random() - .5) * 20 : 180 + kz * (52 + Math.random() * 28), ky = kz === 0 ? 200 : 200 - (ty < 150 && read ? 30 : 6);
   st.keeper.tx = kx; st.keeper.ty = ky; st.keeper.trot = kz * 1.15;
-  st.ball = { x0: SPOT.x, y0: SPOT.y, tx, ty, t0: performance.now(), dur, gy: SPOT.y, rot: 0, kx, kz, reach: 40 + lv * 4 + (speed > 1.25 ? 10 : 0) };
+  st.ball = { x0: SPOT.x, y0: SPOT.y, tx, ty, t0: performance.now(), dur, gy: SPOT.y, rot: 0, kx, kz, perf: off < .07, reach: 40 + lv * 4 + (speed > 1.25 ? 10 : 0) };
   st.phase = 'fly'; sfx('kick'); help('');
 }
 function resolve(){
@@ -188,9 +206,9 @@ function resolve(){
   else if (out) res = { txt: ty < G.top ? '¡A las nubes!' : '¡Fuera!', sub: ty < G.top ? 'Demasiada potencia' : 'Se te fue de lado', goal: false, s: 'ooh' };
   else if (kd < 1) res = { txt: '¡Paradón!', sub: 'El portero la adivinó', goal: false, s: 'ooh' };
   else res = { txt: '¡GOOOL!', sub: ['¡Por la escuadra!', '¡Imparable!', '¡Qué frialdad!', '¡A la red!'][Math.random() * 4 | 0], goal: true, big: true, s: 'roar' };
-  st.shots.push(res.goal); if (res.goal){ st.level++; st.net = 1; st.netX = tx; sfx('net'); burst(tx, ty); try { navigator.vibrate?.(80); } catch {} } else st.shake = 1;
+  st.shots.push(res.goal); if (res.goal){ const add = 100 + (b.perf ? 30 : 0) + ((tx < G.l + 34 || tx > G.r - 34) && ty < G.top + 34 ? 20 : 0); st.pts += add; if (add > 100) res.sub = (add === 150 ? '¡Perfecto y por la escuadra! ' : b.perf ? '¡Tiro perfecto! ' : '¡Por la escuadra! ') + '+' + add; st.level++; st.net = 1; st.netX = tx; sfx('net'); burst(tx, ty); try { navigator.vibrate?.(80); } catch {} } else st.shake = 1;
   sfx(res.s); st.msg = { ...res, t0: performance.now() }; st.phase = 'result';
-  const sc = st.shots.filter(Boolean).length; $('sc').textContent = sc; dots();
+  $('sc').textContent = st.pts; dots();
   setTimeout(() => { st.msg = null; if (st.shots.length >= N) return finish(); reset1(); }, 1500);
 }
 function reset1(){ st.phase = 'aim'; st.aim = null; st.ball = null; st.keeper = { x: 180, y: 200, rot: 0, tx: 180, ty: 200, trot: 0 }; help(`Penalti ${st.shots.length + 1} de ${N} · toca en la portería para apuntar`); sfx('whistle'); }
@@ -198,7 +216,7 @@ function finish(){
   const sc = st.shots.filter(Boolean).length; st.phase = 'end';
   if (sc > best){ best = sc; try { localStorage.setItem('p3t_penaltis_best', best); } catch {} $('best').textContent = best + '/' + N; }
   const T = [['Hoy no es tu día', 'Mejor de portero el jueves 😅'], ['Flojito…', 'Calienta un poco más antes del partido'], ['Se puede mejorar', 'Concentración y al verde'], ['¡Buena tanda!', 'Listo para el jueves'], ['¡Crack!', 'Pichichi en potencia'], ['¡PERFECTO!', 'El portero aún te busca 🔥']][sc];
-  $('endScore').textContent = sc + '/' + N; $('endTitle').textContent = T[0]; $('endMsg').textContent = T[1] + (sc === best && sc > 0 ? ' · ¡Nuevo récord!' : '');
+  $('endScore').textContent = sc + '/' + N; $('endPts').textContent = st.pts + ' puntos'; $('nm').value = myName(); $('save').disabled = !sc; $('save').textContent = sc ? '🏆 Guardar en el ranking' : 'Mete al menos 1 para el ranking'; $('endTitle').textContent = T[0]; $('endMsg').textContent = T[1] + (sc === best && sc > 0 ? ' · ¡Nuevo récord!' : '');
   $('end').classList.add('on'); help('');
 }
 function burst(px, py){ for (let i = 0; i < 46; i++) st.parts.push({ x: px, y: py, vx: (Math.random() - .5) * 5, vy: -Math.random() * 4 - 1, c: ['#f5c22b', '#e2272f', '#fff'][i % 3], l: 1 }); }
@@ -225,18 +243,53 @@ function frame(t){
 // ── controles
 function pt(e){ const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
 cv.addEventListener('pointerdown', e => {
-  if ($('intro').classList.contains('on') || $('end').classList.contains('on')) return;
+  if (['intro', 'end', 'rank'].some(i => $(i).classList.contains('on'))) return;
   e.preventDefault(); A();
   if (st.phase === 'aim'){ const p = pt(e); if (p.y > 260){ help('Toca dentro de la portería, arriba'); return; }
     st.aim = { x: Math.max(G.l - 20, Math.min(G.r + 20, p.x)), y: Math.max(G.top - 25, Math.min(G.bot - 8, p.y)) }; st.phase = 'power'; st.meter = 0; st.mDir = 1; help('¡Ahora toca para parar la barra en el verde!'); }
   else if (st.phase === 'power') shoot();
 });
-$('go').onclick = () => { $('intro').classList.remove('on'); A(); newGame(); reset1(); };
-$('again').onclick = () => { $('end').classList.remove('on'); newGame(); reset1(); };
-$('reset').onclick = () => { $('end').classList.remove('on'); $('intro').classList.remove('on'); newGame(); reset1(); };
+$('go').onclick = () => { $('intro').classList.remove('on'); A(); newGame(); st.started = 1; reset1(); };
+$('again').onclick = () => { $('end').classList.remove('on'); newGame(); st.started = 1; reset1(); };
+$('reset').onclick = () => { ['end', 'intro', 'rank'].forEach(i => $(i).classList.remove('on')); newGame(); st.started = 1; reset1(); };
 $('snd').onclick = () => { soundOn = !soundOn; $('snd').textContent = soundOn ? '🔊 Sonido' : '🔇 Sin sonido'; $('snd').setAttribute('aria-pressed', soundOn); };
-$('share').onclick = async () => { const sc = st.shots.filter(Boolean).length, txt = `⚽ Tanda de penaltis de la Peña Tercer Tiempo: he metido ${sc}/${N} ${'🟢'.repeat(sc)}${'🔴'.repeat(N - sc)}. ¿Quién me supera antes del jueves?`;
+$('share').onclick = async () => { const sc = st.shots.filter(Boolean).length, txt = `⚽ Tanda de penaltis de la Peña Tercer Tiempo: he metido ${sc}/${N} ${st.shots.map(g => g ? '🟢' : '🔴').join('')} · ${st.pts} puntos. ¿Quién me supera antes del jueves? 👉 3tiemposfc.es/juego.html`;
   try { await navigator.clipboard.writeText(txt); $('share').textContent = '✅ Copiado'; } catch { $('endMsg').textContent = txt; } setTimeout(() => $('share').textContent = '📋 Copiar', 1800); };
+// ── ranking (se guarda en la base de datos de la peña)
+const DB = 'https://pena3tiempo-default-rtdb.firebaseio.com/ranking';
+function myName(){ try { return localStorage.getItem('p3t_nombre') || ''; } catch { return ''; } }
+const key = n => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function weekStart(){ const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 2) % 7)); return d.getTime(); } // desde el viernes
+let RK = null, rkTab = 'w';
+async function loadRank(){ const r = await fetch(DB + '.json', { cache: 'no-store' }); if (!r.ok) throw 0; RK = Object.values(await r.json() || {}); }
+function drawRank(){
+  const ul = $('rkList'), from = rkTab === 'w' ? weekStart() : 0, best = new Map();
+  for (const e of RK || []) if ((e.t || 0) >= from){ const k = key(e.n); const b = best.get(k); if (!b || e.p > b.p || (e.p === b.p && e.t < b.t)) best.set(k, e); }
+  const L = [...best.values()].sort((a, b) => b.p - a.p || a.t - b.t).slice(0, 20), me = key(myName());
+  ul.textContent = '';
+  if (!L.length){ const li = document.createElement('li'); li.textContent = rkTab === 'w' ? 'Nadie ha tirado esta semana. ¡Estrena el ranking!' : 'Todavía no hay nadie. ¡Sé el primero!'; ul.append(li); return; }
+  L.forEach((e, i) => { const li = document.createElement('li'); if (me && key(e.n) === me) li.className = 'me';
+    const c = (cl, t) => { const sp = document.createElement('span'); sp.className = cl; sp.textContent = t; li.append(sp); };
+    c('po', ['🥇', '🥈', '🥉'][i] || (i + 1)); c('nm', e.n); c('gs', e.g + '/5'); c('pp', e.p); ul.append(li); });
+}
+async function showRank(){ ['intro', 'end'].forEach(i => $(i).classList.remove('on')); $('rank').classList.add('on'); $('rkList').innerHTML = '<li>Cargando…</li>';
+  try { await loadRank(); drawRank(); } catch { $('rkList').innerHTML = '<li>Sin conexión: no se pudo cargar el ranking</li>'; } }
+function tab(t){ rkTab = t; $('tW').classList.toggle('on', t === 'w'); $('tA').classList.toggle('on', t === 'a'); drawRank(); }
+$('tW').onclick = () => tab('w'); $('tA').onclick = () => tab('a');
+$('rkBtn').onclick = $('rkIntro').onclick = showRank;
+$('rkClose').onclick = () => { $('rank').classList.remove('on'); if (st.phase === 'end') $('end').classList.add('on'); else if (!st.started) $('intro').classList.add('on'); };
+$('rkPlay').onclick = () => { $('rank').classList.remove('on'); A(); newGame(); st.started = 1; reset1(); };
+$('nm').onkeydown = e => { if (e.key === 'Enter') $('save').click(); };
+$('save').onclick = async () => {
+  const n = $('nm').value.replace(/\s+/g, ' ').trim().slice(0, 20), sc = st.shots.filter(Boolean).length;
+  if (!n){ $('nm').focus(); $('nm').placeholder = '¡Pon tu nombre!'; return; }
+  if (st.saved || !sc) return;
+  $('save').disabled = true; $('save').textContent = 'Guardando…';
+  try { localStorage.setItem('p3t_nombre', n); } catch {}
+  try { const r = await fetch(DB + '.json', { method: 'POST', body: JSON.stringify({ n, g: sc, p: st.pts, t: { '.sv': 'timestamp' } }) }); if (!r.ok) throw 0;
+    st.saved = true; $('save').textContent = '✅ Guardado'; tab('w'); await showRank();
+  } catch { $('save').disabled = false; $('save').textContent = '⚠️ No se pudo guardar · reintentar'; }
+};
 newGame(); requestAnimationFrame(frame);
 }
 </script>

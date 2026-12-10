@@ -21,7 +21,7 @@ const fbApp = initializeApp({
 const db = getDatabase(fbApp), auth = getAuth(fbApp);
 
 // ── ESTADO ──────────────────────────────────────────────────────
-const S = { config:{}, players:{}, guests:{}, matches:{}, activeMatch:null, seasons:{}, events:{}, news:{}, caja:{}, sponsors:{}, multas:{} };
+const S = { config:{}, players:{}, guests:{}, matches:{}, activeMatch:null, seasons:{}, events:{}, news:{}, caja:{}, sponsors:{}, multas:{}, private:{} };
 const loaded = new Set();
 let IS_ADMIN = false;
 const UI = {
@@ -282,7 +282,7 @@ function futCard(p, big=false){
   const tag = tier === 'mvp' ? 'MVP DE LA JORNADA' : guest ? 'INVITADO' : '';
   return `<div class="fut ${tier} ${big ? 'big' : ''}" data-act="profile" data-arg="${esc(k)}">
     ${tag ? `<div class="fut-tag">${tag}</div>` : ''}
-    <div class="fut-top"><div class="fut-ovr">${big ? cnt(o) : o}</div>${(() => { const tr = ovrTrend(k); return tr ? `<div class="fut-tr ${tr > 0 ? 'up' : 'dn'}">${tr > 0 ? '▲' : '▼'}${Math.abs(tr)}</div>` : ''; })()}<div class="fut-pos">${POS_AB[p.pos] || 'MED'}</div>${p.num ? `<div class="fut-ic" style="font-family:var(--fd);font-size:15px">#${esc(p.num)}</div>` : ''}<img class="fut-club" src="/logo.jpg?v=30" alt=""></div>
+    <div class="fut-top"><div class="fut-ovr">${big ? cnt(o) : o}</div>${(() => { const tr = ovrTrend(k); return tr ? `<div class="fut-tr ${tr > 0 ? 'up' : 'dn'}">${tr > 0 ? '▲' : '▼'}${Math.abs(tr)}</div>` : ''; })()}<div class="fut-pos">${POS_AB[p.pos] || 'MED'}</div>${p.num ? `<div class="fut-ic" style="font-family:var(--fd);font-size:15px">#${esc(p.num)}</div>` : ''}<img class="fut-club" src="/logo.jpg?v=31" alt=""></div>
     <div class="fut-band"></div>
     <div class="fut-ph">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="ini">${esc(ini)}</div>`}</div>
     <div class="fut-name">${esc(p.name)}</div>
@@ -310,6 +310,7 @@ const BADGES = [
 ['config','players','guests','matches','activeMatch','seasons','events','news','caja','sponsors','multas'].forEach(path => {
   onValue(ref(db, path), snap => {
     S[path] = snap.val() ?? (path === 'activeMatch' ? null : {});
+    if (path === 'players') overlayPrivate();
     loaded.add(path); clearMemo();
     if (path === 'activeMatch') checkGoal();
     render();
@@ -320,7 +321,35 @@ const BADGES = [
 // El admin entra con su cuenta (email y contraseña) de Firebase. La sesión se queda guardada
 // en el móvil hasta que pulse "Cerrar sesión". Las reglas de la base de datos solo dejan
 // escribir a las cuentas que estén en /admins, así que nadie más puede cambiar ni borrar nada.
-let ADMIN_USER = null;
+let ADMIN_USER = null, privOff = null;
+// Datos privados (nivel, móvil, fecha de nacimiento): viven en /private, que solo puede leer el admin.
+// Al llegar se "pegan" a cada jugador para que el resto de la app los use igual que antes.
+const PRIV_FIELDS = ['nivel', 'phone', 'bday'];
+function overlayPrivate(){ const pp = S.private?.players || {};
+  Object.entries(pp).forEach(([k, v]) => { if (S.players[k]) PRIV_FIELDS.forEach(f => { if (v?.[f] != null) S.players[k][f] = v[f]; }); }); }
+// Una sola vez: sacar los datos privados de /players y borrar restos de versiones antiguas
+let migrating = false;
+async function migratePrivate(){
+  if (migrating || !IS_ADMIN || !S.privateLoaded) return;
+  migrating = true;
+  try {
+    const OLD = ['playerPin', 'fineCount', 'fineDebt', 'amount', 'kitHome', 'kitAway'], upd = {};
+    const raw = (await get(ref(db, 'players'))).val() || {};
+    Object.entries(raw).forEach(([k, p]) => {
+      PRIV_FIELDS.forEach(f => { if (p[f] != null){ if (S.private?.players?.[k]?.[f] == null) upd[`private/players/${k}/${f}`] = p[f]; upd[`players/${k}/${f}`] = null; } });
+      if (p.bday && !p.cumple) upd[`players/${k}/cumple`] = String(p.bday).slice(5);
+      OLD.forEach(f => { if (p[f] != null) upd[`players/${k}/${f}`] = null; });
+    });
+    // la convocatoria publicada guarda su pronóstico (calculado con el nivel, que el público ya no ve)
+    const am = S.activeMatch; if (am?.scheduled && am.pred == null){ const pr = winProb(am.teamA?.players || [], am.teamB?.players || []); if (pr != null) upd['activeMatch/pred'] = Math.round(pr * 100) / 100; }
+    if (Object.keys(upd).length){
+      const extra = await Promise.all(['chat', 'convocatorias'].map(async n => (await get(ref(db, n))).exists() ? n : null));
+      extra.filter(Boolean).forEach(n => upd[n] = null);
+      await update(ref(db), upd); console.log('[p3t] datos privados movidos:', Object.keys(upd).length);
+    }
+  } catch (e){ console.error('[p3t] migración', e); }
+  migrating = false;
+}
 function setAdmin(on){
   IS_ADMIN = on;
   const b = $('#hdr-admin'); b.classList.toggle('on', on); b.innerHTML = on ? '✓ Admin' : '🔒 Admin';
@@ -329,10 +358,11 @@ function setAdmin(on){
 }
 onAuthStateChanged(auth, async u => {
   ADMIN_USER = u;
-  if (!u){ if (IS_ADMIN) setAdmin(false); return; }
+  if (!u){ privOff?.(); privOff = null; if (IS_ADMIN){ setAdmin(false); if (S.privateLoaded) location.reload(); } return; }
   let ok = false; try { ok = (await get(ref(db, 'admins/' + u.uid))).val() === true; } catch {}
   if (!ok){ UI.loginNow = false; toast('⚠️ Esta cuenta no tiene permiso de administrador', 4000); await signOut(auth); return; }
   setAdmin(true); if (UI.loginNow){ UI.loginNow = false; toast('✅ Modo administrador'); }
+  privOff?.(); privOff = onValue(ref(db, 'private'), snap => { S.private = snap.val() || {}; S.privateLoaded = true; overlayPrivate(); clearMemo(); render(); migratePrivate(); }, () => {});
   if (S.config.adminPinHash || S.config.adminPin) update(ref(db, 'config'), { adminPinHash: null, adminPin: null }).catch(() => {}); // el PIN ya no se usa
 });
 const AUTH_ERR = { 'auth/invalid-credential':'Email o contraseña incorrectos', 'auth/wrong-password':'Email o contraseña incorrectos', 'auth/user-not-found':'Email o contraseña incorrectos',
@@ -446,11 +476,11 @@ PAGES.inicio = () => {
     <div class="poster-bg ${S.config.heroPhoto ? '' : 'stripes'}" ${S.config.heroPhoto ? `style="background-image:url('${esc(S.config.heroPhoto)}')"` : ''}></div>
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
-      <div class="poster-club"><img src="/logo.jpg?v=30" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
+      <div class="poster-club"><img src="/logo.jpg?v=31" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
       <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
       <div class="poster-vs">
         <div class="pteam"><div class="pshirt">${shirt(PA.color)}</div><b>${esc(PA.name)}</b><small>${am?.scheduled ? plural(PA.players.length,'convocado') : ''}</small></div>
-        <div class="pvs">${live ? '' : 'VS'}${am?.scheduled && !live ? (() => { const pa = winProb(PA.players, PB.players); return pa == null ? '' : `<div class="pvs-p">🔮 ${Math.round(pa*100)}–${100-Math.round(pa*100)}</div>`; })() : ''}</div>
+        <div class="pvs">${live ? '' : 'VS'}${am?.scheduled && !live ? (() => { const pa = am.pred ?? winProb(PA.players, PB.players); return pa == null ? '' : `<div class="pvs-p">🔮 ${Math.round(pa*100)}–${100-Math.round(pa*100)}</div>`; })() : ''}</div>
         <div class="pteam"><div class="pshirt">${shirt(PB.color)}</div><b>${esc(PB.name)}</b><small>${am?.scheduled ? plural(PB.players.length,'convocado') : ''}</small></div>
       </div>
       ${live ? `<div class="poster-live"><span class="live"><i></i></span><div class="res">${am.scoreA || 0}<span>–</span>${am.scoreB || 0}</div><span class="tv-clock" style="font-size:20px;min-width:70px" data-timer="${am.startedAt || ''}">--:--</span></div>`
@@ -465,7 +495,7 @@ PAGES.inicio = () => {
     <button data-act="editNews"><span>${ic('mega')}</span>Noticia</button></div>`;
 
   const md = today().slice(5);
-  ps.filter(p => p.bday && p.bday.slice(5) === md).forEach(p =>
+  ps.filter(p => (p.cumple || p.bday?.slice(5)) === md).forEach(p =>
     h += `<div class="alert info">🎂 <span>¡Hoy es el cumpleaños de <b>${esc(p.name)}</b>! Felicidades 🎉</span></div>`);
 
   if (IS_ADMIN && am?.scheduled && am.date <= today()) h += `<div class="alert info tap" data-act="liveFinish" style="border-color:rgba(245,194,43,.5)">🏁 <span>${am.date === today() ? '¿Ya habéis jugado?' : `El partido del ${esc(fDay(am.date))} ya se jugó.`} <b>Pon el resultado final →</b></span></div>`;
@@ -675,7 +705,7 @@ async function resultCanvas(m){
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 200, 10, W/2, 200, 560); g.addColorStop(0, 'rgba(245,194,43,.28)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // escudo
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=30'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=31'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 175, 112, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-112, 63, 224, 224); x.restore();
     x.lineWidth = 9; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 175, 114, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -718,7 +748,7 @@ async function seasonCanvas(s){
   let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#300b10'); g.addColorStop(.6, '#170709'); g.addColorStop(1, '#0c0809'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.globalAlpha = .08; x.fillStyle = '#e2272f'; for (let i = 0; i < W; i += 136) x.fillRect(i, 0, 68, H); x.globalAlpha = 1;
   g = x.createRadialGradient(W/2, 470, 10, W/2, 470, 520); g.addColorStop(0, 'rgba(245,194,43,.35)'); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=30'; });
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/logo.jpg?v=31'; });
   if (img){ x.save(); x.beginPath(); x.arc(W/2, 140, 84, 0, Math.PI*2); x.clip(); x.drawImage(img, W/2-84, 56, 168, 168); x.restore();
     x.lineWidth = 7; x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(W/2, 140, 86, 0, Math.PI*2); x.stroke(); }
   x.textAlign = 'center';
@@ -912,7 +942,7 @@ function resetBuilder(){ UI.builder = { date:null, sel:new Set(), method:UI.buil
 ACT.bSchedule = needAdmin(async () => {
   if (S.activeMatch && !S.activeMatch.scheduled){ toast('⚠️ Hay un partido en juego'); return; }
   const b = UI.builder; if (!b.A.length || !b.B.length){ toast('⚠️ Cada equipo necesita jugadores'); return; }
-  const was = !!b.editing, bj = b.bajas ?? S.activeMatch?.bajas, m = { ...draftMatch(), scheduled: true, time: b.time || S.activeMatch?.time || cfg().time, createdAt: S.activeMatch?.createdAt || Date.now(), ...(bj?.length ? { bajas: bj } : {}) };
+  const was = !!b.editing, bj = b.bajas ?? S.activeMatch?.bajas, pr = winProb(b.A, b.B), m = { ...draftMatch(), ...(pr != null ? { pred: Math.round(pr * 100) / 100 } : {}), scheduled: true, time: b.time || S.activeMatch?.time || cfg().time, createdAt: S.activeMatch?.createdAt || Date.now(), ...(bj?.length ? { bajas: bj } : {}) };
   await set(ref(db, 'activeMatch'), m);
   resetBuilder(); UI.partidosTab = 'directo'; render(true);
   const sb = openSheet(was ? '✅ Cambios guardados' : '📅 ¡Convocatoria publicada!', `<p class="mu" style="margin-bottom:14px">Todos los que entren en la web ven ya los equipos y la alineación del <b class="cap">${fDay(m.date)}</b>.</p>
@@ -1038,7 +1068,7 @@ function scheduledView(m){
   return `<div class="board center"><span class="bdg warn">📅 Próximo partido</span>
       <div style="font-family:var(--fd);font-size:32px;letter-spacing:1px;margin-top:10px" class="cap">${fDay(m.date)}</div>
       <div class="mu small">${esc(m.time || cfg().time)} · ${plural(n,'convocado')}</div>
-      <div style="margin-top:12px;text-align:left">${predBar(A.players, B.players, A, B)}</div></div>
+      <div style="margin-top:12px;text-align:left">${predBar(A.players, B.players, A, B, m.pred)}</div></div>
     ${IS_ADMIN ? `<div class="stack" style="margin-bottom:12px">
       <button class="btn gold full" data-act="liveFinish">🏁 Poner resultado final</button>
       <p class="tiny mu center" style="margin:-2px 0 2px">Al acabar el partido: goles, asistencias, tarjetas, MVP y cambios de última hora.</p>
@@ -1364,7 +1394,7 @@ ACT.profile = k => {
   const act = activeSeason(), st = stats(k, act), car = career(k), sk = streak(k, act);
   const b = openSheet('', `
     <div class="center" style="margin-top:-18px;perspective:900px">${futCard(p, true)}
-      <div class="mu small" style="margin-top:10px">${POS_IC[p.pos]||''} ${esc(p.pos||'')}${p.bday ? ` · 🎂 ${fDate(p.bday,{day:'numeric',month:'long'})}` : ''}</div>
+      <div class="mu small" style="margin-top:10px">${POS_IC[p.pos]||''} ${esc(p.pos||'')}${(p.cumple || p.bday) ? ` · 🎂 ${fDate('2000-' + (p.cumple || p.bday.slice(5)),{day:'numeric',month:'long'})}` : ''}</div>
       <div style="display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap">${p.rol === 'invitado' ? '<span class="bdg mu">👤 Invitado</span>' : payBadge(p.pay)}${p.lesionado?'<span class="bdg warn">🤕 Lesionado</span>':''}${p.sancionado?'<span class="bdg no">🟥 Sancionado</span>':''}${sk>=2?`<span class="bdg warn">🔥 ${sk} victorias seguidas</span>`:''}</div>
     </div>
     <div class="h2">${act ? esc(act.name) : 'Temporada'}</div>
@@ -1492,8 +1522,9 @@ ACT.editPlayer = needAdmin(k => {
       phone: $('#pe-phone', b).value.trim() || null, bday: $('#pe-bday', b).value || null, pay: $('#pe-pay .on', b)?.dataset.v || 'pendiente',
       lesionado: $('#pe-les', b).checked, sancionado: $('#pe-san', b).checked, photo: photo || null, rol: guest ? 'invitado' : null,
       nivel: parseInt($('#pe-niv .on', b)?.dataset.v) || null };
-    let key = k;
+    let key = k; const priv = { nivel: data.nivel, phone: data.phone, bday: data.bday }; PRIV_FIELDS.forEach(f => delete data[f]); data.cumple = priv.bday ? priv.bday.slice(5) : null;
     if (k) await update(ref(db, 'players/' + k), data); else { const r = push(ref(db, 'players'), { ...data, createdAt: Date.now() }); key = r.key; await r; }
+    await set(ref(db, 'private/players/' + key), priv);
     const act = activeSeason(), ros = $('#pe-ros', b);
     if (act?.roster && ros && !guest && ros.checked !== !!act.roster[key]) await set(ref(db, `seasons/${act._key}/roster/${key}`), ros.checked || null);
     closeAllSheets(); toast(wasGuest && !guest ? `✅ ${esc(name)} ya es de la peña` : k ? '✅ Jugador actualizado' : `✅ ${esc(name)} añadido${guest ? ' como invitado' : ''}`);
@@ -1520,7 +1551,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>
   <a href="#/normas"><span>${ic('rules')}</span><b>Normas</b><small>Cómo funciona la peña</small></a>
   <a href="#/ajustes"><span>${ic('gear')}</span><b>Ajustes</b><small>${IS_ADMIN ? 'Configuración y copias' : 'Acceso administrador'}</small></a></div>
-  <div class="foot">Peña Tercer Tiempo · v30<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
+  <div class="foot">Peña Tercer Tiempo · v31<br>Para instalarla: menú del navegador → <b>Añadir a pantalla de inicio</b></div>`;
 
 // ── Estadísticas curiosas
 function sideRes(m, side){ return m.winner === 'draw' ? 'E' : m.winner === side ? 'V' : 'D'; }
@@ -2086,7 +2117,7 @@ ACT.saveCfg = needAdmin(async () => {
 });
 ACT.resetPass = needAdmin(async () => { try { await sendPasswordResetEmail(auth, ADMIN_USER.email); toast(`📧 Email enviado a ${ADMIN_USER.email}`, 4000); } catch (e){ toast('⚠️ ' + e.message, 4000); } });
 // Copia de seguridad: un archivo .json con todo (menos el PIN) que se puede volver a cargar
-const BACKUP_NODES = ['config','players','guests','matches','activeMatch','seasons','events','news','caja','gallery','sponsors','multas'];
+const BACKUP_NODES = ['config','players','guests','matches','activeMatch','seasons','events','news','caja','gallery','sponsors','multas','private'];
 async function downloadBackup(suffix=''){
   const all = (await get(ref(db))).val() || {}, snap = { app:'pena3tiempo', version:1, exportedAt: new Date().toISOString() };
   BACKUP_NODES.forEach(k => { if (all[k] != null) snap[k] = all[k]; });
@@ -2364,7 +2395,7 @@ async function baseCanvas(W, H){
 }
 const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 function glowAt(x, cx, cy, r, a = .3){ const g = x.createRadialGradient(cx, cy, 10, cx, cy, r); g.addColorStop(0, `rgba(245,194,43,${a})`); g.addColorStop(1, 'rgba(245,194,43,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=30'); if (!img) return;
+async function logoAt(x, cx, cy, r){ const img = await loadImg('/logo.jpg?v=31'); if (!img) return;
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore();
   x.lineWidth = Math.max(4, r / 14); x.strokeStyle = '#f5c22b'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.stroke(); }
 async function faceAt(x, k, cx, cy, r, ring = '#f5c22b'){
@@ -2683,7 +2714,7 @@ async function lineupCanvas(m){
   const wa_ = x.measureText(la).width + 44, wb = x.measureText(lb).width + 44, gap = 20, lx = (W - wa_ - wb - gap) / 2;
   rrect(x, lx, 268, wa_, 40, 20, A.color); rrect(x, lx + wa_ + gap, 268, wb, 40, 20, B.color);
   x.fillStyle = '#111'; x.fillText(la, lx + wa_ / 2, 297); x.fillText(lb, lx + wa_ + gap + wb / 2, 297);
-  { const pa = winProb(A.players, B.players); if (pa != null){ const p1 = Math.round(pa * 100); x.font = `700 22px ${CFB}`; x.fillStyle = '#f5c22b'; x.textAlign = 'right'; x.fillText(`🔮 ${p1}% – ${100 - p1}%`, W - 60, 297); x.textAlign = 'center'; } }
+  { const pa = m.pred ?? winProb(A.players, B.players); if (pa != null){ const p1 = Math.round(pa * 100); x.font = `700 22px ${CFB}`; x.fillStyle = '#f5c22b'; x.textAlign = 'right'; x.fillText(`🔮 ${p1}% – ${100 - p1}%`, W - 60, 297); x.textAlign = 'center'; } }
   const PX = 50, PY = 324, PW = W - 100, PH = (m.bajas?.length ? 930 : 966) - (hasSponsors() ? 74 : 0);
   const g = x.createLinearGradient(0, PY, 0, PY + PH); g.addColorStop(0, '#14532d'); g.addColorStop(1, '#0f3d22'); rrect(x, PX, PY, PW, PH, 30, g);
   x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,.035)'; for (let i = 0; i < 10; i += 2) x.fillRect(PX, PY + i * PH / 10, PW, PH / 10); x.restore();
@@ -2751,8 +2782,8 @@ function winProb(aKeys, bKeys){
   const d = (sa - sb) / Math.max(1, (aKeys.length + bKeys.length) / 2);        // diferencia por jugador (escala puntos/partido)
   return Math.max(.15, Math.min(.85, 1 / (1 + Math.exp(-d * 6))));
 }
-function predBar(aKeys, bKeys, TA, TB){
-  const pa = winProb(aKeys, bKeys); if (pa == null) return '';
+function predBar(aKeys, bKeys, TA, TB, fixed){
+  const pa = fixed ?? winProb(aKeys, bKeys); if (pa == null) return '';
   const a = Math.round(pa * 100), b = 100 - a, fav = Math.abs(a - 50) < 4 ? null : a > b ? TA : TB;
   return `<div class="pred"><div class="pred-h"><span>🔮 Pronóstico</span><b>${fav ? `Favorito: <span style="color:${esc(fav.color)}">${esc(fav.name)}</span>` : 'Partido igualado'}</b></div>
     <div class="balance" style="margin:6px 0 0"><span style="color:${esc(TA.color)}">${a}%</span><div class="bar"><div style="width:${a}%;background:${esc(TA.color)}"></div><div style="flex:1;background:${esc(TB.color)}"></div></div><span style="color:${esc(TB.color)}">${b}%</span></div></div>`;

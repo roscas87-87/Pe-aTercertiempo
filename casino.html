@@ -188,7 +188,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <script>
 // ── Tragaperras: matemáticas (5 rodillos × 3 filas, 10 líneas)
 const SYM = ['10','J','Q','K','A','BAL','GUA','BOT','COP','CAN','ESC'];
-const WEIGHT = { '10':8, J:8, Q:7, K:6, A:6, BAL:4, GUA:3, BOT:3, COP:2, CAN:1.2, ESC:1.42 };
+const WEIGHT = { '10':8, J:8, Q:7, K:6, A:6, BAL:4, GUA:3, BOT:3, COP:2, CAN:1.2, ESC:1.23 };
 const PAY = { // multiplicador de la apuesta por línea, según cuántos seguidos desde la izquierda
   '10':{3:5,4:25,5:100}, J:{3:5,4:25,5:100}, Q:{3:5,4:25,5:100}, K:{3:5,4:40,5:150}, A:{3:5,4:40,5:150},
   BAL:{2:2,3:15,4:60,5:250}, GUA:{2:5,3:30,4:100,5:750}, BOT:{2:5,3:30,4:100,5:750}, COP:{2:5,3:40,4:400,5:2000}, CAN:{2:10,3:100,4:1000,5:5000} };
@@ -207,9 +207,9 @@ function evalGrid(g, lineBet){
     const p = PAY[s][n]; if (p) wins.push({ line: li, sym: s, n, amount: p * lineBet, cells: L.slice(0, n).map((row, r) => [r, row]) });
   });
   const scat = []; g.forEach((col, r) => col.forEach((s, row) => { if (s === 'ESC') scat.push([r, row]); }));
-  const reelsWithEsc = g.filter(col => col.includes('ESC')).length;
-  const sc = SCAT[reelsWithEsc] ? SCAT[reelsWithEsc] * lineBet * NL : 0;
-  return { wins, scatter: { n: reelsWithEsc, amount: sc, cells: scat }, total: wins.reduce((a, w) => a + w.amount, 0) + sc, free: reelsWithEsc >= 3 };
+  const nEsc = scat.length; // cuenta cada escudo, aunque estén en el mismo rodillo
+  const sc = SCAT[Math.min(nEsc, 5)] ? SCAT[Math.min(nEsc, 5)] * lineBet * NL : 0;
+  return { wins, scatter: { n: nEsc, amount: sc, cells: scat }, total: wins.reduce((a, w) => a + w.amount, 0) + sc, free: nEsc >= 3 };
 }
 function expandWin(g, sp, lineBet){ // símbolo especial de los giros gratis
   const reels = g.map((col, r) => col.includes(sp) ? r : -1).filter(r => r >= 0), n = reels.length;
@@ -300,20 +300,20 @@ async function doSpin(free){
   const B = bet(), lb = B / NL;
   if (!free){ if (bal < B){ msg(bal < 10 ? 'Sin fichas: ve a los penaltis a por más ⚽' : 'No te llegan las fichas: baja la apuesta'); stopAuto(); if (bal < 10) intro(); return 0; } setBal(bal - B); }
   busy = true; clearWin(); $('winv').textContent = '0'; msg(free ? `Giro gratis · quedan ${FS.left}` : '¡Suerte!'); A();
-  const fin = free ? spinGridW(null, FS_ESC) : spinGrid(); let escSoFar = 0;
+  const fin = free ? spinGridW(null, FS_ESC) : spinGrid(); let escSoFar = 0, teased = false;
   const ps = [];
   for (let r = 0; r < 5; r++){
     let dur = 650 + r * 230;
-    if (!free && escSoFar >= 2){ dur += 900 * (r - 1); reelsEl[r].classList.add('tease'); if (r === 2 || !reelsEl[r - 1].classList.contains('tease')) sfx('tease'); msg('¡Uno más y entras al vestuario! 🤞'); }
+    if (!free && escSoFar === 2){ dur += 900 * (r - 1); reelsEl[r].classList.add('tease'); if (!teased){ teased = true; sfx('tease'); } msg('¡Uno más y entras al vestuario! 🤞'); }
     ps.push(spinReel(r, fin[r], dur).then(() => reelsEl[r].classList.remove('tease')));
-    if (fin[r].includes('ESC')) escSoFar++;
+    escSoFar += fin[r].filter(x => x === 'ESC').length;
   }
   await Promise.all(ps); grid = fin;
   // giros gratis: los escudos nuevos se quedan pegados
   let retrig = false;
   if (free){
     const nuevos = []; fin.forEach((col, r) => col.forEach((s, row) => { if (s === 'ESC' && !FS.st.has(r + '-' + row)) nuevos.push([r, row]); }));
-    retrig = fin.filter(col => col.includes('ESC')).length >= 3;
+    retrig = fin.flat().filter(x => x === 'ESC').length >= 3;
     for (const [r, row] of nuevos){ FS.st.add(r + '-' + row); addSticky(r, row, true); await sleep(280); }
     if (nuevos.length){ msg(`🛡️ ¡${nuevos.length === 1 ? 'Escudo pegado' : nuevos.length + ' escudos pegados'}! Se quedan hasta el final`); $('fsst').textContent = FS.st.size; await sleep(500); }
   }
@@ -388,7 +388,7 @@ $('buy').onclick = async () => { if (busy || FS) return; const c = bet() * BUYX;
 $('paytab').onclick = () => { const lb = bet() / NL, f = n => (n * lb).toLocaleString('es-ES');
   const row = s => `<tr><td>${symHTML(s)}</td><td>${[5, 4, 3, 2].filter(n => PAY[s][n]).map(n => `${n}× <b>${f(PAY[s][n])}</b>`).join(' · ')}</td></tr>`;
   $('ovb').innerHTML = `<div class="sheet"><h2 style="text-align:center">Premios</h2><p style="text-align:center;font-size:13px">Con tu apuesta de <b>${bet()}</b> (10 líneas de ${lb}). Cuentan seguidos desde la izquierda.</p>
-    <table class="pt"><tr><td>${symHTML('ESC')}</td><td><b>Escudo de la peña</b>: comodín (sustituye a todos) y además paga en cualquier sitio: 5× <b>${(SCAT[5] * bet()).toLocaleString('es-ES')}</b> · 4× <b>${(SCAT[4] * bet()).toLocaleString('es-ES')}</b> · 3× <b>${(SCAT[3] * bet()).toLocaleString('es-ES')}</b><br>3 o más te llevan al <b>vestuario</b> y a los <b>giros gratis</b>.</td></tr>
+    <table class="pt"><tr><td>${symHTML('ESC')}</td><td><b>Escudo de la peña</b>: comodín (sustituye a todos) y además paga esté donde esté (cuenta cada escudo, aunque caigan en el mismo rodillo): 5× <b>${(SCAT[5] * bet()).toLocaleString('es-ES')}</b> · 4× <b>${(SCAT[4] * bet()).toLocaleString('es-ES')}</b> · 3× <b>${(SCAT[3] * bet()).toLocaleString('es-ES')}</b><br>3 o más te llevan al <b>vestuario</b> y a los <b>giros gratis</b>.</td></tr>
     ${['CAN', 'COP', 'BOT', 'GUA', 'BAL', 'A', 'K', 'Q', 'J', '10'].map(row).join('')}</table>
     <p style="font-size:13px"><b>Bono:</b> con 3 escudos entras al <b>vestuario</b>: eliges 3 de 9 escudos que esconden giros extra, premios ×2, escudos fijos o más bombas. Luego juegas los giros gratis: <b>cada escudo que cae se queda pegado</b> como comodín hasta el final. 💣 En cada giro con premio puede caer una bomba que multiplica ×2, ×3, ×5, ×10, ×25 o ×50. Con 3 escudos más, +5 giros.</p>
     <button class="btn gold" style="width:100%" data-close>Cerrar</button></div>`;

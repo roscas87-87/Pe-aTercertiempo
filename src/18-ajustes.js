@@ -28,6 +28,9 @@ PAGES.ajustes = () => {
         : '<p class="tiny mu" style="margin-bottom:10px">Sube un MP3 y en la portada saldrá un botón 🔊 para ponerla. Suena solo si alguien lo pulsa, y se puede silenciar. Máximo 6 MB (unos 4-5 minutos).</p>'}
       <div class="row2"><button class="btn ghost" data-act="himnoUp">🎵 ${S.config.himno ? 'Cambiar canción' : 'Subir canción'}</button>${S.config.himno ? '<button class="btn danger" data-act="himnoDel">Quitar</button>' : '<span></span>'}</div>
       <p class="tiny mu" style="margin-top:8px">Usa una canción vuestra o una con permiso para usarla: la web es pública.</p></div>
+    <div class="card"><div class="h2" style="margin-top:0">🎯 Ranking del juego</div>
+      <p class="tiny mu" style="margin-bottom:10px">Las tandas de penaltis que guarda la gente. Si alguien pone un nombre de broma o una puntuación rara, la puedes borrar.</p>
+      <div class="row2"><button class="btn ghost" data-act="rkAdmin">👀 Ver y borrar</button><a class="btn ghost" href="/juego.html">⚽ Abrir el juego</a></div></div>
     <div class="card"><div class="h2" style="margin-top:0">🐞 Errores de la web</div>
       <div class="alert ${ERRS.n ? 'red' : 'ok'}" style="margin-bottom:10px">${ERRS.n ? '⚠️' : '✅'} <span>${ERRS.n ? `<b>${plural(ERRS.n, 'aviso', 'avisos')}</b> de error en los móviles de la peña` : 'Ningún error registrado'}</span></div>
       ${ERRS.n ? `<div class="row2"><button class="btn ghost" data-act="errList">👀 Ver</button><button class="btn danger" data-act="errClear">🗑️ Borrar</button></div>` : ''}
@@ -124,3 +127,16 @@ ACT.errList = needAdmin(() => { const txt = errorsText();
     <pre class="errpre">${esc(txt)}</pre><div class="row2" style="margin-top:10px"><button class="btn primary" id="er-cp">📋 Copiar</button><button class="btn danger" data-act="errClear">🗑️ Borrar</button></div>`);
   $('#er-cp', b).onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('📋 Copiado'); } catch { toast('⚠️ No se pudo copiar'); } }; });
 ACT.errClear = needAdmin(() => confirmBox('¿Borrar todos los avisos de error?', 'Borrar', async () => { await dbUpdate({ errors: null }); closeAllSheets(); toast('🗑️ Errores borrados'); }));
+
+// ── Ranking del juego de penaltis (/ranking): el admin puede borrar entradas
+ACT.rkAdmin = needAdmin(async () => {
+  let L = [];
+  try { L = Object.entries((await get(ref(db, 'ranking'))).val() || {}).map(([id, e]) => ({ id, ...e })).sort((a, b) => (b.t || 0) - (a.t || 0)); } catch { return toast('⚠️ No se pudo cargar el ranking'); }
+  const row = e => `<div class="li" style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)">
+    <div style="flex:1;min-width:0"><b>${esc(e.n)}</b> <span class="mu small">${e.g}/5 · ${e.p} pts</span><div class="tiny mu">${e.t ? new Date(e.t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</div></div>
+    <button class="btn danger" style="min-height:34px;padding:0 12px" data-act="rkDel" data-arg="${esc(e.id)}" aria-label="Borrar tanda de ${esc(e.n)}">✕</button></div>`;
+  openSheet('🎯 Ranking del juego', L.length ? `<p class="mu small" style="margin-bottom:8px">${plural(L.length, 'tanda guardada', 'tandas guardadas')}, la más reciente arriba.</p>${L.slice(0, 200).map(row).join('')}
+    <button class="btn danger" style="width:100%;margin-top:12px" data-act="rkClear">🗑️ Vaciar todo el ranking</button>` : '<p class="mu">Todavía nadie ha guardado una tanda.</p>');
+});
+ACT.rkDel = needAdmin(async id => { if (!/^[-\w]+$/.test(id || '')) return; await dbUpdate({ ['ranking/' + id]: null }); closeAllSheets(); toast('🗑️ Borrada'); ACT.rkAdmin(); });
+ACT.rkClear = needAdmin(() => confirmBox('¿Vaciar todo el ranking del juego?', 'Vaciar', async () => { await dbUpdate({ ranking: null }); closeAllSheets(); toast('🗑️ Ranking vaciado'); }));

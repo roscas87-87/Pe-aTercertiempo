@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14070a">
+<link rel="icon" href="/favicon.png">
+<title>Casino Tercer Tiempo · Peña Tercer Tiempo</title>
+<meta name="claude:search" content="Casino de mentira de la Peña Tercer Tiempo: tragaperras de 5 rodillos con el escudo como comodín, giros gratis con símbolo que se expande y bombas multiplicadoras, y ruleta europea con mesa de apuestas. Fichas ficticias, sin dinero real.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#14070a;--card:#22100f;--gold:#f5c22b;--gold2:#ffdf73;--red:#a3121a;--ink:#f6efe9;--mu:#b9a7a2;--cell:min(62px,calc((100vw - 64px) / 5));--fd:'Bebas Neue',Impact,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:radial-gradient(120% 70% at 50% 0%,#3a0d14 0%,var(--bg) 60%) fixed;color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100%}
+.wrap{max-width:460px;margin:0 auto;padding:12px 14px 40px}
+.top{display:flex;align-items:center;gap:10px}
+.back{display:flex;justify-content:space-between;margin:-2px 0 10px}
+.back a{color:var(--gold);font-weight:800;font-size:13px;text-decoration:none;border:1px solid rgba(245,194,43,.35);border-radius:999px;padding:6px 12px}
+.get{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px;padding:13px;border-radius:12px}
+.top img{width:40px;height:40px;border-radius:50%;border:2px solid var(--gold)}
+.top h1{font:400 26px/1 var(--fd);letter-spacing:1px;margin:0;white-space:nowrap}
+.top small{display:block;font-size:11px;color:var(--mu);font-weight:700}
+.bal{margin-left:auto;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.45);border:1px solid rgba(245,194,43,.45);border-radius:999px;padding:6px 12px 6px 8px;font:400 22px/1 var(--fd);color:var(--gold);white-space:nowrap}
+.bal i{font-style:normal;font-size:16px}
+.bal.up{animation:pop .5s}
+@keyframes pop{40%{transform:scale(1.15)}}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0;background:rgba(0,0,0,.35);padding:4px;border-radius:14px}
+.tabs button{border:none;background:none;color:var(--mu);font:800 15px Inter,sans-serif;padding:11px;border-radius:11px;cursor:pointer}
+.tabs button.on{background:linear-gradient(180deg,#ffd75a,var(--gold));color:#2b1d00}
+button{font-family:inherit}
+.btn{font:800 14px Inter,sans-serif;border-radius:12px;min-height:44px;padding:0 14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.gold{background:linear-gradient(180deg,#ffd75a,var(--gold));color:#2b1d00;border:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hide{display:none!important}
+.note{font-size:11.5px;color:var(--mu);text-align:center;margin-top:16px;line-height:1.5}
+
+/* ── TRAGAPERRAS */
+.machine{position:relative;border-radius:22px;padding:12px 10px 10px;background:linear-gradient(180deg,#5a1119,#2a0a0e);box-shadow:0 0 0 2px #c79a1c,0 0 0 5px #3a0d14,0 0 0 7px #8b6a14,0 20px 50px rgba(0,0,0,.7)}
+.marq{text-align:center;font:400 clamp(15px,4.3vw,21px)/1 var(--fd);letter-spacing:1.5px;white-space:nowrap;color:var(--gold2);text-shadow:0 0 12px rgba(245,194,43,.7);margin-bottom:8px}
+.marq span{display:inline-block;animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.55}}
+.lights{position:absolute;inset:4px;border-radius:19px;pointer-events:none;border:3px dotted #ffdf73;opacity:.45;animation:bulbs 1.2s steps(2) infinite}
+.machine.hot .lights{opacity:1;animation-duration:.35s}
+@keyframes bulbs{50%{border-color:#ff7b3b}}
+
+.reels{position:relative;display:grid;grid-template-columns:repeat(5,var(--cell));gap:4px;justify-content:center;background:#0d0506;border-radius:12px;padding:6px;box-shadow:inset 0 0 18px #000}
+.reel{height:calc(var(--cell) * 3);overflow:hidden;border-radius:8px;background:linear-gradient(180deg,#f3e9dc,#fffaf2 30%,#fffaf2 70%,#e8dccb);position:relative}
+.reel.tease{box-shadow:0 0 0 2px var(--gold),0 0 22px var(--gold)}
+.reel.exp{box-shadow:0 0 0 3px #3dff7a,0 0 26px #3dff7a}
+.reel.exp .c{background:rgba(61,255,122,.18)}
+.strip{will-change:transform}
+.stk{position:absolute;inset:0;padding:6px;display:grid;grid-template-columns:repeat(5,var(--cell));grid-template-rows:repeat(3,var(--cell));column-gap:4px;justify-content:center;pointer-events:none;z-index:3}
+.stkc{background:radial-gradient(circle,#fff6d6,#f3d77a);border-radius:8px;box-shadow:inset 0 0 0 3px var(--gold),0 0 14px rgba(245,194,43,.8)}
+.stkc .pin{position:absolute;top:1px;right:2px;font-size:14px}
+.stkc.stamp{animation:stamp .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes stamp{from{transform:scale(2.2);opacity:0}}
+.pkg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 6px}
+.pkc{aspect-ratio:1;border-radius:16px;border:2px solid var(--gold);background:radial-gradient(circle,#6a1520,#2a0a0e);display:grid;place-items:center;cursor:pointer;padding:4px;transition:transform .15s}
+.pkc:active{transform:scale(.94)}
+.pkc img{width:74%;border-radius:50%;box-shadow:0 0 14px rgba(245,194,43,.5)}
+.pkc.open{background:linear-gradient(180deg,#ffe07a,var(--gold));color:#2b1d00;font:400 17px/1.05 var(--fd);letter-spacing:.5px;animation:flip .4s}
+.pkc.miss{background:#2a1a1a;color:#bbb;border-color:#555;font:400 15px/1.05 var(--fd);opacity:.55}
+@keyframes flip{from{transform:rotateY(90deg)}}
+.c{height:var(--cell);display:grid;place-items:center;font-size:calc(var(--cell) * .62);line-height:1;position:relative;user-select:none}
+.c img{width:84%;height:84%;border-radius:50%;box-shadow:0 0 0 2px var(--gold),0 2px 8px rgba(0,0,0,.4)}
+.c .L{font:400 calc(var(--cell) * .7)/1 var(--fd);-webkit-text-stroke:1px rgba(0,0,0,.25)}
+.c.win{animation:winp .55s ease-in-out infinite alternate;z-index:2}
+.c.win::after{content:'';position:absolute;inset:3px;border-radius:9px;box-shadow:0 0 0 3px var(--gold),0 0 18px var(--gold)}
+@keyframes winp{to{transform:scale(1.1)}}
+.c.dim{opacity:.35}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 6px 0;gap:6px}
+.lab{font-size:10.5px;color:var(--mu);font-weight:800;letter-spacing:.6px;text-transform:uppercase}
+.val{font:400 26px/1 var(--fd);color:var(--gold)}
+.winv{min-width:110px;text-align:center}
+.winv .val{font-size:30px;color:#3dff7a}
+.betc{display:flex;align-items:center;gap:6px}
+.betc button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font:800 18px Inter;cursor:pointer}
+.msgl{min-height:20px;text-align:center;font-size:13px;font-weight:700;color:var(--gold2);margin:8px 0 0}
+.ctrl{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-top:12px}
+.spin{width:92px;height:92px;border-radius:50%;border:none;cursor:pointer;background:radial-gradient(circle at 35% 30%,#ffe9a0,var(--gold) 45%,#b07d05);box-shadow:0 6px 0 #6b4a00,0 10px 26px rgba(0,0,0,.6);font:400 22px/1 var(--fd);color:#2b1d00;letter-spacing:1px;transition:transform .08s}
+.spin:active{transform:translateY(4px);box-shadow:0 2px 0 #6b4a00}
+.spin:disabled{filter:grayscale(.6) brightness(.7)}
+.spin.stop{background:radial-gradient(circle at 35% 30%,#ff8a8a,#e2272f 45%,#7a0c12);color:#fff;box-shadow:0 6px 0 #4a0508,0 10px 26px rgba(0,0,0,.6)}
+.fsbar{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:8px;background:linear-gradient(90deg,#0d3d1a,#16521f,#0d3d1a);border:1px solid #3dff7a;border-radius:12px;padding:8px;font-weight:800;font-size:14px}
+.fsbar .c{height:34px;width:34px;font-size:24px;display:inline-grid;background:#fffaf2;border-radius:8px}
+.fsbar .c .L{font-size:26px}
+.fsbar .c img{width:30px;height:30px}
+.bomb{position:absolute;left:50%;top:50%;z-index:5;font-size:64px;transform:translate(-50%,-260%);pointer-events:none;animation:drop .7s cubic-bezier(.5,0,1,1) forwards}
+@keyframes drop{to{transform:translate(-50%,-50%) rotate(25deg)}}
+.boom{position:absolute;left:50%;top:50%;z-index:6;transform:translate(-50%,-50%);font:400 82px/1 var(--fd);color:#fff;text-shadow:0 0 6px #ff7b00,0 0 24px #ff3b00,0 4px 0 #7a1a00;animation:boom 1.4s ease-out forwards;pointer-events:none;white-space:nowrap}
+@keyframes boom{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}15%{transform:translate(-50%,-50%) scale(1.35);opacity:1}30%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}}
+.flash{position:absolute;inset:0;border-radius:12px;background:radial-gradient(circle,#fff6c2,#ff9d00 40%,transparent 70%);animation:flash .5s forwards;z-index:4;pointer-events:none}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+
+/* overlays */
+.ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,3,4,.82);backdrop-filter:blur(4px)}
+.box{width:100%;max-width:360px;max-height:94vh;overflow:auto;text-align:center;background:linear-gradient(180deg,#3a0d14,#1a0709);border:2px solid var(--gold);border-radius:22px;padding:22px 18px;box-shadow:0 0 50px rgba(245,194,43,.35)}
+.box h2{font:400 46px/1 var(--fd);color:var(--gold);margin:0 0 6px;letter-spacing:1px}
+.box p{margin:6px 0 14px;color:#e8dcd6;font-weight:600}
+.big{font:400 64px/1 var(--fd);color:#3dff7a;text-shadow:0 0 22px rgba(61,255,122,.5)}
+.pick{display:inline-grid;place-items:center;width:110px;height:110px;margin:6px auto 12px;background:#fffaf2;border-radius:18px;box-shadow:0 0 0 3px var(--gold),0 0 30px var(--gold);font-size:72px}
+.pick .L{font:400 86px/1 var(--fd)}
+.pick img{width:92px;height:92px;border-radius:50%}
+.coin{position:fixed;top:-40px;z-index:60;font-size:28px;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.pt{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+.pt td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.07)}
+.pt td:first-child{font-size:26px;width:46px;text-align:center}
+.pt td:first-child img{width:32px;height:32px;border-radius:50%;vertical-align:middle}
+.pt td:first-child .L{font:400 28px/1 var(--fd)}
+.pt b{color:var(--gold)}
+.sheet{max-height:82vh;overflow:auto;text-align:left}
+
+/* ── RULETA */
+.wheelbox{position:relative;width:min(300px,78vw);margin:0 auto}
+.wheelbox canvas{width:100%;height:auto;display:block}
+.ptr{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:20px solid var(--gold);filter:drop-shadow(0 2px 3px #000);z-index:2}
+.res{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;margin:8px 0 4px;font-weight:800}
+.num{display:inline-grid;place-items:center;min-width:42px;height:42px;padding:0 6px;border-radius:50%;font:400 26px/1 var(--fd);color:#fff;border:2px solid rgba(255,255,255,.7)}
+.num.r{background:#c0141c}.num.b{background:#161616}.num.g{background:#0d7a32}
+.hist{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;min-height:26px}
+.hist .num{min-width:26px;height:26px;font-size:15px;border-width:1px}
+.table{display:grid;grid-template-columns:60px 46px repeat(3,1fr);grid-template-rows:38px repeat(12,34px) 34px;gap:3px;margin-top:10px;background:#0b4a22;border:3px solid #8b6a14;border-radius:14px;padding:6px;box-shadow:inset 0 0 30px rgba(0,0,0,.5)}
+.t{position:relative;display:grid;place-items:center;border:1px solid rgba(255,255,255,.35);border-radius:6px;font:400 19px/1 var(--fd);color:#fff;cursor:pointer;user-select:none;letter-spacing:.5px}
+.t:active{filter:brightness(1.3)}
+.t.r{background:#b3121a}.t.b{background:#1b1b1b}.t.g{background:#0d7a32}
+.t.o{background:rgba(0,0,0,.15);font-size:15px}
+.t.o.r{background:#b3121a}.t.o.b{background:#1b1b1b}
+.t.o.v .vt{writing-mode:vertical-rl;transform:rotate(180deg)}
+.t.hit{box-shadow:0 0 0 3px var(--gold),0 0 16px var(--gold);z-index:2}
+.chip{position:absolute;right:-5px;top:-7px;z-index:3;min-width:26px;height:26px;padding:0 4px;border-radius:50%;display:grid;place-items:center;font:800 10px/1 Inter;color:#fff;background:radial-gradient(circle,#e2272f 55%,#fff 56% 64%,#e2272f 65%);border:1px dashed rgba(255,255,255,.7);box-shadow:0 2px 4px rgba(0,0,0,.6);writing-mode:horizontal-tb}
+.chips{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.ch{width:48px;height:48px;border-radius:50%;border:3px dashed rgba(255,255,255,.75);font:800 13px Inter;color:#fff;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.5)}
+.ch.on{transform:translateY(-5px);box-shadow:0 0 0 3px var(--gold),0 6px 12px rgba(0,0,0,.6)}
+.rctl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.rspin{grid-column:1/-1;min-height:54px;font:400 26px/1 var(--fd);letter-spacing:1px}
+.rinfo{display:flex;justify-content:space-between;margin-top:10px;font-size:13px;font-weight:700;color:var(--mu)}
+.rinfo b{color:var(--gold);font:400 20px/1 var(--fd)}
+@media (prefers-reduced-motion:reduce){.lights,.marq span{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="back"><a href="/#/mas">← Volver a la web</a><a href="/juego.html">⚽ Conseguir fichas</a></div>
+  <div class="top"><img src="/logo-256.jpg" alt="Escudo de la peña"><div><h1>Casino 3T</h1><small>Peña Tercer Tiempo</small></div>
+    <div class="bal" id="bal" aria-live="polite"><i>🪙</i><span id="balv">1000</span></div></div>
+  <div class="tabs" role="tablist"><button class="on" id="tabS" role="tab" aria-selected="true">🎰 Tragaperras</button><button id="tabR" role="tab" aria-selected="false">🎡 Ruleta</button></div>
+
+  <!-- TRAGAPERRAS -->
+  <section id="slot">
+    <div class="machine" id="mach"><div class="lights"></div>
+      <div class="marq"><span>★ EL LIBRO DEL TERCER TIEMPO ★</span></div>
+      <div class="reels" id="reels"><div class="stk" id="stk"></div></div>
+      <div class="bar">
+        <div><div class="lab">Apuesta</div><div class="betc"><button id="betDn" aria-label="Bajar apuesta">−</button><span class="val" id="betv">20</span><button id="betUp" aria-label="Subir apuesta">+</button></div></div>
+        <div class="winv"><div class="lab">Premio</div><div class="val" id="winv">0</div></div>
+      </div>
+    </div>
+    <div class="fsbar hide" id="fsbar"><span>🎁 GIROS GRATIS <b id="fsn">0</b></span><span id="fsmult" style="color:var(--gold)"></span><span>🛡️ <b id="fsst">0</b></span><span>Ganado <b id="fst" style="color:#3dff7a">0</b></span></div>
+    <p class="msgl" id="msg">3 escudos = vestuario + giros gratis 🎁</p>
+    <div class="ctrl">
+      <button class="btn" id="auto">▶︎ Auto 10</button>
+      <button class="spin" id="spin">GIRAR</button>
+      <button class="btn" id="buy">🎁 Comprar<br><small id="buyc" style="font-weight:700;color:var(--mu)">2000</small></button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" id="paytab">📜 Premios</button><button class="btn" style="flex:1" id="snd">🔊 Sonido</button></div>
+  </section>
+
+  <!-- RULETA -->
+  <section id="rul" class="hide">
+    <div class="wheelbox"><div class="ptr"></div><canvas id="wheel" width="600" height="600" aria-label="Ruleta europea"></canvas></div>
+    <div class="res" id="rres">Haz tus apuestas</div>
+    <div class="hist" id="rhist"></div>
+    <div class="table" id="rtable"></div>
+    <div class="chips" id="chips"></div>
+    <div class="rinfo"><span>Apostado <b id="rbet">0</b></span><span>Último premio <b id="rwin">0</b></span></div>
+    <div class="rctl"><button class="btn" id="rUndo">↩︎ Deshacer</button><button class="btn" id="rClear">🗑️ Quitar</button><button class="btn" id="rRep">🔁 Repetir</button><button class="btn gold rspin" id="rSpin">GIRAR</button></div>
+  </section>
+
+  <p class="note">🪙 Fichas de mentira, sin dinero real. Se ganan metiendo penaltis: <b>cada punto = 1 ficha</b>.<br><a class="btn gold get" href="/juego.html">⚽ Ir a los penaltis a por fichas</a></p>
+</div>
+
+<div class="ov hide" id="ov"><div class="box" id="ovb"></div></div>
+
+<script>
+// ── Tragaperras: matemáticas (5 rodillos × 3 filas, 10 líneas)
+const SYM = ['10','J','Q','K','A','BAL','GUA','BOT','COP','CAN','ESC'];
+const WEIGHT = { '10':8, J:8, Q:7, K:6, A:6, BAL:4, GUA:3, BOT:3, COP:2, CAN:1.2, ESC:1.42 };
+const PAY = { // multiplicador de la apuesta por línea, según cuántos seguidos desde la izquierda
+  '10':{3:5,4:25,5:100}, J:{3:5,4:25,5:100}, Q:{3:5,4:25,5:100}, K:{3:5,4:40,5:150}, A:{3:5,4:40,5:150},
+  BAL:{2:2,3:15,4:60,5:250}, GUA:{2:5,3:30,4:100,5:750}, BOT:{2:5,3:30,4:100,5:750}, COP:{2:5,3:40,4:400,5:2000}, CAN:{2:10,3:100,4:1000,5:5000} };
+const SCAT = {3:2,4:20,5:200}; // × apuesta total
+const LINES = [[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[1,0,0,0,1],[1,2,2,2,1],[0,0,1,2,2],[2,2,1,0,0],[1,2,1,0,1]];
+const NL = LINES.length, PREMIUM = ['GUA','BOT','COP','CAN'];
+const TOTW = SYM.reduce((a, s) => a + WEIGHT[s], 0);
+function rndSym(R = Math.random){ let r = R() * TOTW; for (const s of SYM){ r -= WEIGHT[s]; if (r < 0) return s; } return '10'; }
+function spinGrid(R){ return Array.from({ length: 5 }, () => [rndSym(R), rndSym(R), rndSym(R)]); } // grid[reel][row]
+function evalGrid(g, lineBet){
+  const wins = [];
+  LINES.forEach((L, li) => {
+    const seq = L.map((row, r) => g[r][row]);
+    let s = seq.find(x => x !== 'ESC'); if (!s) return;
+    let n = 0; while (n < 5 && (seq[n] === s || seq[n] === 'ESC')) n++;
+    const p = PAY[s][n]; if (p) wins.push({ line: li, sym: s, n, amount: p * lineBet, cells: L.slice(0, n).map((row, r) => [r, row]) });
+  });
+  const scat = []; g.forEach((col, r) => col.forEach((s, row) => { if (s === 'ESC') scat.push([r, row]); }));
+  const reelsWithEsc = g.filter(col => col.includes('ESC')).length;
+  const sc = SCAT[reelsWithEsc] ? SCAT[reelsWithEsc] * lineBet * NL : 0;
+  return { wins, scatter: { n: reelsWithEsc, amount: sc, cells: scat }, total: wins.reduce((a, w) => a + w.amount, 0) + sc, free: reelsWithEsc >= 3 };
+}
+function expandWin(g, sp, lineBet){ // símbolo especial de los giros gratis
+  const reels = g.map((col, r) => col.includes(sp) ? r : -1).filter(r => r >= 0), n = reels.length;
+  const need = PREMIUM.includes(sp) ? 2 : 3, p = n >= need ? PAY[sp][n] : 0;
+  return p ? { reels, n, amount: p * lineBet * NL } : null;
+}
+const BOMBS = [[2,40],[3,25],[5,18],[10,10],[25,5],[50,2]];
+function bombMult(R = Math.random){ if (R() > .3) return 1; let t = BOMBS.reduce((a, b) => a + b[1], 0), r = R() * t; for (const [m, w] of BOMBS){ r -= w; if (r < 0) return m; } return 2; }
+if (typeof module !== 'undefined') module.exports = { SYM, spinGrid, evalGrid, expandWin, bombMult, PAY, NL };
+// ── Bono: vestuario (eliges 3 escudos de 9) + giros gratis con escudos pegajosos
+const PICKS = [{t:'spins',v:2},{t:'spins',v:3},{t:'spins',v:5},{t:'spins',v:1},{t:'mult',v:2},{t:'sticky',v:1},{t:'sticky',v:1},{t:'bombs',v:1},{t:'spins',v:2}];
+function shuffle(a, R = Math.random){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = R() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const FS_ESC = 0.4; // en los giros gratis caen menos escudos (porque se quedan pegados)
+function spinGridW(R, escW){ const tot = TOTW - WEIGHT.ESC + escW; const one = () => { let r = (R || Math.random)() * tot; for (const s of SYM){ r -= s === 'ESC' ? escW : WEIGHT[s]; if (r < 0) return s; } return '10'; }; return Array.from({ length: 5 }, () => [one(), one(), one()]); }
+function applySticky(g, st){ return g.map((col, r) => col.map((s, row) => st.has(r + '-' + row) ? 'ESC' : s)); }
+function bombMultB(R = Math.random, boost){ if (R() > (boost ? .35 : .18)) return 1; let t = BOMBS.reduce((a, b) => a + b[1], 0), r = R() * t; for (const [m, w] of BOMBS){ r -= w; if (r < 0) return m; } return 2; }
+if (typeof module !== 'undefined') Object.assign(module.exports, { PICKS, shuffle, spinGridW, applySticky, bombMultB, FS_ESC });
+
+{
+const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+const LOGO = document.querySelector('.top img').src;
+// ── fichas
+let bal = 0; try { const v = +localStorage.getItem('p3t_casino_fichas'); if (v >= 0 && localStorage.getItem('p3t_casino_fichas') !== null) bal = v; } catch {}
+function setBal(v, up){ bal = Math.max(0, Math.round(v)); $('balv').textContent = bal.toLocaleString('es-ES'); try { localStorage.setItem('p3t_casino_fichas', bal); } catch {} if (up){ $('bal').classList.remove('up'); void $('bal').offsetWidth; $('bal').classList.add('up'); } }
+setBal(bal);
+function intro(){ return msgOv('🎰 CASINO 3T', `<p style="font-size:17px">Para los más ludópatas de la peña 😏</p>
+  <p>Aquí no se juega con dinero de verdad. <b style="color:var(--gold)">Las fichas se ganan metiendo penaltis</b>: cada punto que hagas en una tanda es 1 ficha para el casino.</p>
+  <p style="font-size:13px;color:var(--mu)">Gol 100 · tiro perfecto +30 · por la escuadra +20. Una tanda buena son unas 500 fichas.</p>
+  <a class="btn gold get" href="/juego.html">⚽ Conseguir fichas</a><button class="btn" style="width:100%;margin-top:8px" data-close>Solo mirar</button>`); }
+if (bal < 10) setTimeout(intro, 300);
+
+// ── sonido (generado, sin archivos)
+let AC = null, soundOn = true;
+function A(){ if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch {} if (AC?.state === 'suspended') AC.resume(); return AC; }
+function tone(f, d, type = 'sine', v = .15, t0 = 0, f2){ const a = A(); if (!a || !soundOn) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .02); }
+function noise(d, v = .3, t0 = 0, lp = 900){ const a = A(); if (!a || !soundOn) return; const b = a.createBuffer(1, a.sampleRate * d, a.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length); const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); f.type = 'lowpass'; f.frequency.value = lp; g.gain.value = v; s.buffer = b; s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime + t0); }
+function sfx(k){
+  if (k === 'stop') tone(180, .08, 'square', .08, 0, 90);
+  if (k === 'tick') tone(1400, .02, 'square', .03);
+  if (k === 'tease') tone(300, .5, 'sawtooth', .05, 0, 900);
+  if (k === 'win') [523, 659, 784].forEach((f, i) => tone(f, .18, 'triangle', .12, i * .08));
+  if (k === 'big') [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, .22, 'triangle', .14, i * .11));
+  if (k === 'coin') [988, 1318].forEach((f, i) => tone(f, .12, 'square', .06, i * .07));
+  if (k === 'scat') [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, .3, 'sine', .14, i * .12));
+  if (k === 'boom'){ noise(.9, .7, 0, 500); tone(90, .7, 'sine', .4, 0, 30); }
+  if (k === 'fall') tone(1200, .6, 'sine', .06, 0, 300);
+  if (k === 'stamp'){ tone(140, .15, 'square', .12, 0, 60); noise(.12, .25, 0, 1800); }
+  if (k === 'exp') tone(220, .5, 'sawtooth', .07, 0, 880);
+}
+$('snd').onclick = () => { soundOn = !soundOn; $('snd').textContent = soundOn ? '🔊 Sonido' : '🔇 Sin sonido'; };
+
+// ── overlays
+function msgOv(title, html){ $('ovb').innerHTML = `<h2>${title}</h2>${html}`; $('ov').classList.remove('hide'); return new Promise(res => { $('ovb').querySelectorAll('[data-close]').forEach(b => b.onclick = () => { $('ov').classList.add('hide'); res(b.dataset.close); }); }); }
+$('ov').onclick = e => { if (e.target === $('ov') && !$('ovb').querySelector('[data-lock]')) $('ov').classList.add('hide'); };
+function coins(n = 40){ for (let i = 0; i < n; i++){ const c = document.createElement('div'); c.className = 'coin'; c.textContent = ['🪙', '🪙', '⭐', '🍺'][i % 4]; c.style.left = Math.random() * 100 + 'vw'; c.style.animationDuration = 1.6 + Math.random() * 1.6 + 's'; c.style.animationDelay = Math.random() * .8 + 's'; document.body.append(c); setTimeout(() => c.remove(), 4200); } }
+
+// ── tabs
+function tab(s){ const sl = s === 'S'; $('slot').classList.toggle('hide', !sl); $('rul').classList.toggle('hide', sl); $('tabS').classList.toggle('on', sl); $('tabR').classList.toggle('on', !sl); $('tabS').setAttribute('aria-selected', sl); $('tabR').setAttribute('aria-selected', !sl); if (!sl) drawWheel(); }
+$('tabS').onclick = () => tab('S'); $('tabR').onclick = () => tab('R');
+
+// ════════ TRAGAPERRAS
+const ICON = { BAL: '⚽', GUA: '🧤', BOT: '👟', COP: '🏆', CAN: '🍺' };
+const LCOL = { '10': '#2d7be0', J: '#1f9e4a', Q: '#8a3fd1', K: '#e2272f', A: '#e88a00' };
+const NAME = { CAN: 'Caña', COP: 'Copa', BOT: 'Bota', GUA: 'Guantes', BAL: 'Balón', A: 'A', K: 'K', Q: 'Q', J: 'J', '10': '10', ESC: 'Escudo' };
+const symHTML = s => s === 'ESC' ? `<img src="${LOGO}" alt="Escudo">` : ICON[s] ? ICON[s] : `<span class="L" style="color:${LCOL[s]}">${s}</span>`;
+const cellHTML = s => `<div class="c" data-s="${s}">${symHTML(s)}</div>`;
+const BETS = [10, 20, 50, 100, 200, 500], BUYX = 80; let bi = 1;
+let grid = spinGrid(), busy = false, FS = null, autoLeft = 0;
+const reelsEl = [];
+for (let r = 0; r < 5; r++){ const d = document.createElement('div'); d.className = 'reel'; d.innerHTML = `<div class="strip">${grid[r].map(cellHTML).join('')}</div>`; $('reels').append(d); reelsEl.push(d); }
+const cellH = () => reelsEl[0].offsetHeight / 3, cellAt = (r, row) => reelsEl[r].firstChild.children[row];
+function bet(){ return BETS[bi]; }
+function updBet(){ $('betv').textContent = bet(); $('buyc').textContent = (bet() * BUYX).toLocaleString('es-ES') + ' 🪙'; }
+$('betDn').onclick = () => { if (busy || FS) return; bi = Math.max(0, bi - 1); updBet(); sfx('tick'); };
+$('betUp').onclick = () => { if (busy || FS) return; bi = Math.min(BETS.length - 1, bi + 1); updBet(); sfx('tick'); };
+updBet();
+function clearWin(){ document.querySelectorAll('.c.win,.c.dim').forEach(c => c.classList.remove('win', 'dim')); reelsEl.forEach(r => r.classList.remove('exp', 'tease')); }
+function spinReel(r, fin, dur){
+  const strip = reelsEl[r].firstChild, extra = 14 + r * 4, syms = [...grid[r], ...Array.from({ length: extra }, () => rndSym()), ...fin];
+  strip.style.transition = 'none'; strip.innerHTML = syms.map(cellHTML).join(''); strip.style.transform = 'translateY(0)'; void strip.offsetHeight;
+  strip.style.transition = `transform ${dur}ms cubic-bezier(.25,.75,.3,1.06)`; strip.style.transform = `translateY(${-(syms.length - 3) * cellH()}px)`;
+  return new Promise(res => setTimeout(() => { strip.style.transition = 'none'; strip.innerHTML = fin.map(cellHTML).join(''); strip.style.transform = 'translateY(0)'; sfx('stop'); res(); }, dur));
+}
+async function countUp(el, from, to, ms = 700){ const t0 = performance.now(); return new Promise(res => { const f = t => { const q = Math.min(1, (t - t0) / ms); el.textContent = Math.round(from + (to - from) * q).toLocaleString('es-ES'); if (q < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); }); }
+function msg(t){ $('msg').textContent = t; }
+
+async function doSpin(free){
+  const B = bet(), lb = B / NL;
+  if (!free){ if (bal < B){ msg(bal < 10 ? 'Sin fichas: ve a los penaltis a por más ⚽' : 'No te llegan las fichas: baja la apuesta'); stopAuto(); if (bal < 10) intro(); return 0; } setBal(bal - B); }
+  busy = true; clearWin(); $('winv').textContent = '0'; msg(free ? `Giro gratis · quedan ${FS.left}` : '¡Suerte!'); A();
+  const fin = free ? spinGridW(null, FS_ESC) : spinGrid(); let escSoFar = 0;
+  const ps = [];
+  for (let r = 0; r < 5; r++){
+    let dur = 650 + r * 230;
+    if (!free && escSoFar >= 2){ dur += 900 * (r - 1); reelsEl[r].classList.add('tease'); if (r === 2 || !reelsEl[r - 1].classList.contains('tease')) sfx('tease'); msg('¡Uno más y entras al vestuario! 🤞'); }
+    ps.push(spinReel(r, fin[r], dur).then(() => reelsEl[r].classList.remove('tease')));
+    if (fin[r].includes('ESC')) escSoFar++;
+  }
+  await Promise.all(ps); grid = fin;
+  // giros gratis: los escudos nuevos se quedan pegados
+  let retrig = false;
+  if (free){
+    const nuevos = []; fin.forEach((col, r) => col.forEach((s, row) => { if (s === 'ESC' && !FS.st.has(r + '-' + row)) nuevos.push([r, row]); }));
+    retrig = fin.filter(col => col.includes('ESC')).length >= 3;
+    for (const [r, row] of nuevos){ FS.st.add(r + '-' + row); addSticky(r, row, true); await sleep(280); }
+    if (nuevos.length){ msg(`🛡️ ¡${nuevos.length === 1 ? 'Escudo pegado' : nuevos.length + ' escudos pegados'}! Se quedan hasta el final`); $('fsst').textContent = FS.st.size; await sleep(500); }
+  }
+  const g = free ? applySticky(fin, FS.st) : fin;
+  const e = evalGrid(g, lb); let total = free ? e.wins.reduce((a, w) => a + w.amount, 0) : e.total;
+  // marcar premios
+  const cells = new Set(); e.wins.forEach(w => w.cells.forEach(([r, row]) => cells.add(r + '-' + row))); if (!free && (e.scatter.amount || e.free)) e.scatter.cells.forEach(([r, row]) => cells.add(r + '-' + row));
+  if (cells.size){ for (let r = 0; r < 5; r++) for (let row = 0; row < 3; row++){ const k = r + '-' + row, cl = cells.has(k) ? 'win' : 'dim'; cellAt(r, row).classList.add(cl); stkAt(k)?.classList.add(cl); } }
+  const parts = e.wins.sort((a, b) => b.amount - a.amount).map(w => `${NAME[w.sym]} ×${w.n}`);
+  if (!free && e.scatter.amount) parts.unshift(`${e.scatter.n} escudos`);
+  if (!total && !e.free) msg(free ? `Giro gratis · quedan ${FS.left}` : 'Nada esta vez · ¡otra!');
+  if (total){ sfx(!free && e.free ? 'scat' : 'win'); msg(parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ` y ${parts.length - 3} más` : '')); await countUp($('winv'), 0, total, 500); }
+  else if (!free && e.free) sfx('scat');
+  if (free){
+    if (total){ const m = bombMultB(Math.random, FS.boost); if (m > 1){ await sleep(350); await bomb(m); await countUp($('winv'), total, total * m, 700); total *= m; } }
+    if (total && FS.mult > 1){ await sleep(300); msg(`🏟️ Premio del vestuario: ×${FS.mult}`); sfx('coin'); await countUp($('winv'), total, total * FS.mult, 500); total *= FS.mult; }
+    FS.total += total; $('fst').textContent = FS.total.toLocaleString('es-ES');
+  }
+  if (total){ setBal(bal + total, 1); if (total >= B * (free ? 50 : 20)) await bigWin(total, B); }
+  if (retrig){ FS.left += 5; $('fsn').textContent = FS.left; msg('🎁 ¡3 escudos otra vez: +5 giros!'); sfx('scat'); await sleep(1200); }
+  if (!free && e.free){ await sleep(600); busy = false; stopAuto(); await bonusGame(); }
+  busy = false; return total;
+}
+// escudos pegados: capa encima de los rodillos
+function stkAt(k){ return $('stk').querySelector(`[data-k="${k}"]`); }
+function addSticky(r, row, anim){ const d = document.createElement('div'); d.className = 'c stkc' + (anim ? ' stamp' : ''); d.dataset.k = r + '-' + row; d.style.gridColumn = r + 1; d.style.gridRow = row + 1; d.innerHTML = symHTML('ESC') + '<span class="pin">📌</span>'; $('stk').append(d); if (anim){ sfx('stamp'); try { navigator.vibrate?.(30); } catch {} } }
+async function bomb(m){
+  const box = $('reels'), b = document.createElement('div'); b.className = 'bomb'; b.textContent = '💣'; box.append(b); sfx('fall'); await sleep(700);
+  b.remove(); const f = document.createElement('div'); f.className = 'flash'; box.append(f); const t = document.createElement('div'); t.className = 'boom'; t.textContent = '×' + m; box.append(t); sfx('boom'); try { navigator.vibrate?.(120); } catch {}
+  $('mach').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 260, iterations: 2 });
+  msg(`💣 ¡BOMBA! Premio multiplicado ×${m}`); setTimeout(() => { f.remove(); t.remove(); }, 1400); await sleep(900);
+}
+async function bigWin(total, B){ const k = total / B; sfx('big'); coins(k >= 100 ? 70 : 40); $('mach').classList.add('hot');
+  await msgOv(k >= 100 ? '¡MEGA PREMIO!' : k >= 50 ? '¡SÚPER PREMIO!' : '¡GRAN PREMIO!', `<div class="big">${total.toLocaleString('es-ES')}</div><p>${Math.round(k)} veces tu apuesta 🍻</p><button class="btn gold" style="width:100%" data-close>¡Cobrar!</button>`);
+  $('mach').classList.remove('hot'); }
+const PICKTXT = { spins: v => `+${v} GIRO${v > 1 ? 'S' : ''}`, mult: v => `×${v} TODOS LOS PREMIOS`, sticky: () => '🛡️ ESCUDO FIJO', bombs: () => '💣 MÁS BOMBAS' };
+async function bonusGame(){
+  $('mach').classList.add('hot'); coins(30); sfx('scat');
+  const deck = shuffle(PICKS); let picked = 0; const got = [];
+  $('ovb').innerHTML = `<h2 style="font-size:34px">¡AL VESTUARIO!</h2><p>Tienes <b style="color:var(--gold)">10 giros gratis</b>. Elige <b>3 escudos</b> y descubre qué premios extra esconden.</p>
+    <div class="pkg">${deck.map((_, i) => `<button class="pkc" data-i="${i}" aria-label="Escudo ${i + 1}"><img src="${LOGO}" alt=""></button>`).join('')}</div>
+    <p id="pks" style="min-height:42px;font-size:14px">Quedan 3 por elegir</p><button class="btn gold hide" style="width:100%" id="pkgo" data-lock>⚽ ¡Al campo!</button>`;
+  $('ov').classList.remove('hide');
+  await new Promise(done => $('ovb').querySelector('.pkg').onclick = async ev => {
+    const b = ev.target.closest('.pkc'); if (!b || b.classList.contains('open') || picked >= 3) return;
+    picked++; const p = deck[+b.dataset.i]; got.push(p); b.classList.add('open'); b.innerHTML = `<span>${PICKTXT[p.t](p.v)}</span>`; sfx('coin'); try { navigator.vibrate?.(40); } catch {}
+    $('pks').textContent = picked < 3 ? `Quedan ${3 - picked} por elegir` : '';
+    if (picked === 3){ await sleep(600); $('ovb').querySelectorAll('.pkc:not(.open)').forEach(x => { const q = deck[+x.dataset.i]; x.classList.add('miss'); x.innerHTML = `<span>${PICKTXT[q.t](q.v)}</span>`; }); done(); }
+  });
+  const F = { left: 10, total: 0, mult: 1, boost: false, st: new Set() }; let fixed = 0;
+  for (const p of got){ if (p.t === 'spins') F.left += p.v; if (p.t === 'mult') F.mult = p.v; if (p.t === 'sticky') fixed += p.v; if (p.t === 'bombs') F.boost = true; }
+  sfx('big'); $('pks').innerHTML = `Te llevas <b style="color:#3dff7a">${F.left} giros gratis</b>${F.mult > 1 ? `, <b style="color:var(--gold)">premios ×${F.mult}</b>` : ''}${fixed ? `, <b style="color:var(--gold)">${fixed} escudo${fixed > 1 ? 's' : ''} fijo${fixed > 1 ? 's' : ''}</b> desde el principio` : ''}${F.boost ? ' y <b style="color:#ff9d3b">más bombas 💣</b>' : ''}.<br><span style="color:var(--mu)">Cada escudo que caiga se queda pegado como comodín.</span>`;
+  $('pkgo').classList.remove('hide'); await new Promise(r => $('pkgo').onclick = r); $('ov').classList.add('hide');
+  FS = F; $('stk').innerHTML = ''; clearWin();
+  while (F.st.size < fixed){ const k = (Math.random() * 5 | 0) + '-' + (Math.random() * 3 | 0); if (!F.st.has(k)){ F.st.add(k); const [r, row] = k.split('-').map(Number); addSticky(r, row, true); await sleep(350); } }
+  $('fsbar').classList.remove('hide'); $('fsmult').textContent = F.mult > 1 ? `×${F.mult} · ` : ''; $('fsst').textContent = F.st.size; $('fst').textContent = '0'; lock(true);
+  while (FS.left > 0){ FS.left--; $('fsn').textContent = FS.left; await doSpin(true); await sleep(900); }
+  const tot = FS.total, B = bet(); FS = null; $('fsbar').classList.add('hide'); $('mach').classList.remove('hot'); lock(false); clearWin(); $('stk').innerHTML = '';
+  sfx(tot ? 'big' : 'win'); if (tot >= B * 20) coins(60);
+  await msgOv('FIN DEL BONO', `<div class="big">${tot.toLocaleString('es-ES')}</div><p>${tot ? `fichas ganadas (${Math.round(tot / B)}× tu apuesta)` : 'Esta vez no hubo suerte 😅'}</p><button class="btn gold" style="width:100%" data-close>Seguir</button>`);
+  msg('3 escudos = vestuario + giros gratis 🎁');
+}
+function lock(on){ ['spin', 'auto', 'buy', 'betUp', 'betDn', 'tabR'].forEach(i => $(i).disabled = on); }
+$('spin').onclick = async () => { if (autoLeft){ stopAuto(); return; } if (busy || FS) return; await doSpin(false); };
+function stopAuto(){ autoLeft = 0; $('auto').textContent = '▶︎ Auto 10'; $('spin').classList.remove('stop'); $('spin').textContent = 'GIRAR'; }
+$('auto').onclick = async () => { if (autoLeft){ stopAuto(); return; } if (busy || FS) return; autoLeft = 10; $('spin').classList.add('stop'); $('spin').textContent = 'PARAR';
+  while (autoLeft > 0){ $('auto').textContent = `⏹ Auto ${autoLeft}`; autoLeft--; await doSpin(false); if (!autoLeft) break; await sleep(600); } stopAuto(); };
+$('buy').onclick = async () => { if (busy || FS) return; const c = bet() * BUYX;
+  if (bal < c) return msgOv('Comprar giros', `<p>Entrar al bono cuesta <b>${c.toLocaleString('es-ES')}</b> fichas (${BUYX} veces tu apuesta) y no te llegan. Baja la apuesta.</p><button class="btn gold" style="width:100%" data-close>Vale</button>`);
+  const r = await msgOv('Comprar giros', `<p>Entrar directo al vestuario y a los giros gratis por <b style="color:var(--gold)">${c.toLocaleString('es-ES')}</b> fichas (${BUYX}× tu apuesta de ${bet()}).</p><div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-close="no">Mejor no</button><button class="btn gold" style="flex:1" data-close="si">¡Comprar!</button></div>`);
+  if (r !== 'si') return; setBal(bal - c); clearWin(); await bonusGame(); };
+$('paytab').onclick = () => { const lb = bet() / NL, f = n => (n * lb).toLocaleString('es-ES');
+  const row = s => `<tr><td>${symHTML(s)}</td><td>${[5, 4, 3, 2].filter(n => PAY[s][n]).map(n => `${n}× <b>${f(PAY[s][n])}</b>`).join(' · ')}</td></tr>`;
+  $('ovb').innerHTML = `<div class="sheet"><h2 style="text-align:center">Premios</h2><p style="text-align:center;font-size:13px">Con tu apuesta de <b>${bet()}</b> (10 líneas de ${lb}). Cuentan seguidos desde la izquierda.</p>
+    <table class="pt"><tr><td>${symHTML('ESC')}</td><td><b>Escudo de la peña</b>: comodín (sustituye a todos) y además paga en cualquier sitio: 5× <b>${(SCAT[5] * bet()).toLocaleString('es-ES')}</b> · 4× <b>${(SCAT[4] * bet()).toLocaleString('es-ES')}</b> · 3× <b>${(SCAT[3] * bet()).toLocaleString('es-ES')}</b><br>3 o más te llevan al <b>vestuario</b> y a los <b>giros gratis</b>.</td></tr>
+    ${['CAN', 'COP', 'BOT', 'GUA', 'BAL', 'A', 'K', 'Q', 'J', '10'].map(row).join('')}</table>
+    <p style="font-size:13px"><b>Bono:</b> con 3 escudos entras al <b>vestuario</b>: eliges 3 de 9 escudos que esconden giros extra, premios ×2, escudos fijos o más bombas. Luego juegas los giros gratis: <b>cada escudo que cae se queda pegado</b> como comodín hasta el final. 💣 En cada giro con premio puede caer una bomba que multiplica ×2, ×3, ×5, ×10, ×25 o ×50. Con 3 escudos más, +5 giros.</p>
+    <button class="btn gold" style="width:100%" data-close>Cerrar</button></div>`;
+  $('ov').classList.remove('hide'); $('ovb').querySelector('[data-close]').onclick = () => $('ov').classList.add('hide'); };
+
+// ════════ RULETA
+const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const col = n => n === 0 ? 'g' : REDS.has(n) ? 'r' : 'b';
+const wc = $('wheel'), wx = wc.getContext('2d'), SEG = Math.PI * 2 / 37;
+let rot = -Math.PI / 2, ballA = null, ballR = 0, rBusy = false;
+function drawWheel(){
+  const C = 300, R = 290; wx.clearRect(0, 0, 600, 600); wx.save(); wx.translate(C, C);
+  let g = wx.createRadialGradient(0, 0, 200, 0, 0, R); g.addColorStop(0, '#5a2a10'); g.addColorStop(.6, '#7a3d15'); g.addColorStop(1, '#2a1205');
+  wx.beginPath(); wx.arc(0, 0, R, 0, 7); wx.fillStyle = g; wx.fill(); wx.lineWidth = 6; wx.strokeStyle = '#c79a1c'; wx.stroke();
+  wx.beginPath(); wx.arc(0, 0, 250, 0, 7); wx.fillStyle = '#2a1205'; wx.fill();
+  for (let i = 0; i < 37; i++){ const a = rot + i * SEG, n = ORDER[i];
+    wx.beginPath(); wx.moveTo(0, 0); wx.arc(0, 0, 244, a - SEG / 2, a + SEG / 2); wx.closePath(); wx.fillStyle = { g: '#0d7a32', r: '#c0141c', b: '#161616' }[col(n)]; wx.fill(); wx.strokeStyle = 'rgba(214,170,60,.8)'; wx.lineWidth = 1.5; wx.stroke();
+    wx.save(); wx.rotate(a + Math.PI / 2); wx.fillStyle = '#fff'; wx.font = '400 30px "Bebas Neue",Impact,sans-serif'; wx.textAlign = 'center'; wx.fillText(n, 0, -212); wx.restore(); }
+  wx.beginPath(); wx.arc(0, 0, 182, 0, 7); wx.fillStyle = '#3a1a08'; wx.fill(); wx.strokeStyle = '#c79a1c'; wx.lineWidth = 3; wx.stroke();
+  for (let i = 0; i < 37; i++){ const a = rot + i * SEG + SEG / 2; wx.beginPath(); wx.moveTo(Math.cos(a) * 182, Math.sin(a) * 182); wx.lineTo(Math.cos(a) * 244, Math.sin(a) * 244); wx.strokeStyle = 'rgba(230,190,80,.9)'; wx.lineWidth = 2; wx.stroke(); }
+  g = wx.createRadialGradient(-30, -30, 10, 0, 0, 175); g.addColorStop(0, '#ffe9a0'); g.addColorStop(.5, '#c79a1c'); g.addColorStop(1, '#5a3d05');
+  wx.beginPath(); wx.arc(0, 0, 175, 0, 7); wx.fillStyle = g; wx.fill();
+  wx.save(); wx.rotate(rot); for (let i = 0; i < 4; i++){ wx.rotate(Math.PI / 2); wx.fillStyle = '#e8c55a'; wx.fillRect(-7, 0, 14, 120); wx.beginPath(); wx.arc(0, 120, 14, 0, 7); wx.fill(); } wx.restore();
+  if (LOGOIMG.complete){ wx.save(); wx.beginPath(); wx.arc(0, 0, 62, 0, 7); wx.clip(); wx.rotate(rot + Math.PI / 2); wx.drawImage(LOGOIMG, -62, -62, 124, 124); wx.restore(); wx.beginPath(); wx.arc(0, 0, 62, 0, 7); wx.strokeStyle = '#f5c22b'; wx.lineWidth = 4; wx.stroke(); }
+  if (ballA !== null){ const bx = Math.cos(ballA) * ballR, by = Math.sin(ballA) * ballR; g = wx.createRadialGradient(bx - 3, by - 3, 1, bx, by, 11); g.addColorStop(0, '#fff'); g.addColorStop(1, '#b5b5b5'); wx.beginPath(); wx.arc(bx, by, 10, 0, 7); wx.fillStyle = g; wx.fill(); wx.strokeStyle = 'rgba(0,0,0,.4)'; wx.lineWidth = 1; wx.stroke(); }
+  wx.restore();
+}
+const LOGOIMG = new Image(); LOGOIMG.onload = drawWheel; LOGOIMG.src = LOGO;
+// mesa
+const CHIPS = [[1, '#5b6770'], [5, '#c0141c'], [25, '#0d7a32'], [100, '#161616'], [500, '#6a2bb0']]; let chipV = 5;
+$('chips').innerHTML = CHIPS.map(([v, c]) => `<button class="ch${v === chipV ? ' on' : ''}" style="background:${c}" data-v="${v}">${v}</button>`).join('');
+$('chips').onclick = e => { const b = e.target.closest('.ch'); if (!b) return; chipV = +b.dataset.v; $('chips').querySelectorAll('.ch').forEach(x => x.classList.toggle('on', x === b)); sfx('tick'); };
+const OUT = { low: ['1-18', n => n >= 1 && n <= 18, 1], even: ['PAR', n => n && n % 2 === 0, 1], red: ['◆', n => REDS.has(n), 1], black: ['◆', n => n && !REDS.has(n), 1], odd: ['IMPAR', n => n % 2 === 1, 1], high: ['19-36', n => n >= 19, 1],
+  d1: ['1ª 12', n => n >= 1 && n <= 12, 2], d2: ['2ª 12', n => n >= 13 && n <= 24, 2], d3: ['3ª 12', n => n >= 25, 2], c1: ['2:1', n => n && n % 3 === 1, 2], c2: ['2:1', n => n && n % 3 === 2, 2], c3: ['2:1', n => n && n % 3 === 0, 2] };
+const betInfo = k => k[0] === 'n' ? [String(+k.slice(1)), n => n === +k.slice(1), 35] : OUT[k];
+let T = '';
+T += `<div class="t g" data-k="n0" style="grid-column:3/6;grid-row:1">0</div>`;
+['low', 'even', 'red', 'black', 'odd', 'high'].forEach((k, i) => T += `<div class="t o v ${k === 'red' ? 'r' : k === 'black' ? 'b' : ''}" data-k="${k}" style="grid-column:1;grid-row:${2 + i * 2}/span 2"><span class="vt">${OUT[k][0]}</span></div>`);
+['d1', 'd2', 'd3'].forEach((k, i) => T += `<div class="t o v" data-k="${k}" style="grid-column:2;grid-row:${2 + i * 4}/span 4"><span class="vt">${OUT[k][0]}</span></div>`);
+for (let r = 1; r <= 12; r++) for (let c = 1; c <= 3; c++){ const n = (r - 1) * 3 + c; T += `<div class="t ${col(n)}" data-k="n${n}" style="grid-column:${2 + c};grid-row:${r + 1}">${n}</div>`; }
+['c1', 'c2', 'c3'].forEach((k, i) => T += `<div class="t o" data-k="${k}" style="grid-column:${3 + i};grid-row:14">2:1</div>`);
+T += `<div class="t o" style="grid-column:1/3;grid-row:14;cursor:default;font-size:12px;font-family:Inter;font-weight:800;color:#cfe9d4">Toca para apostar</div>`;
+$('rtable').innerHTML = T;
+let bets = {}, hist = [], last = null;
+function rDraw(){ $('rtable').querySelectorAll('[data-k]').forEach(t => { t.querySelector('.chip')?.remove(); const v = bets[t.dataset.k]; if (v){ const c = document.createElement('span'); c.className = 'chip'; c.textContent = v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'k' : v; t.append(c); } });
+  const tot = Object.values(bets).reduce((a, b) => a + b, 0); $('rbet').textContent = tot.toLocaleString('es-ES'); $('rSpin').disabled = !tot || rBusy; }
+$('rtable').onclick = e => { const t = e.target.closest('[data-k]'); if (!t || rBusy) return; A();
+  if (bal < chipV){ $('rres').textContent = 'No te quedan fichas para esa apuesta'; if (bal < 1) intro(); return; }
+  setBal(bal - chipV); bets[t.dataset.k] = (bets[t.dataset.k] || 0) + chipV; hist.push([t.dataset.k, chipV]); sfx('coin'); rDraw(); };
+$('rUndo').onclick = () => { if (rBusy) return; const h = hist.pop(); if (!h) return; bets[h[0]] -= h[1]; if (!bets[h[0]]) delete bets[h[0]]; setBal(bal + h[1]); rDraw(); };
+$('rClear').onclick = () => { if (rBusy) return; const tot = Object.values(bets).reduce((a, b) => a + b, 0); setBal(bal + tot); bets = {}; hist = []; rDraw(); };
+$('rRep').onclick = () => { if (rBusy || !last) return; const tot = Object.values(last).reduce((a, b) => a + b, 0); if (Object.keys(bets).length) return;
+  if (bal < tot){ $('rres').textContent = 'No te llegan las fichas para repetir'; return; } setBal(bal - tot); bets = { ...last }; hist = Object.entries(bets); sfx('coin'); rDraw(); };
+const RH = [];
+$('rSpin').onclick = async () => {
+  if (rBusy || !Object.keys(bets).length) return; rBusy = true; A(); lockR(true);
+  $('rtable').querySelectorAll('.hit').forEach(t => t.classList.remove('hit')); $('rres').textContent = 'No va más…';
+  const k = Math.random() * 37 | 0, n = ORDER[k];
+  const r0 = rot, target = -Math.PI / 2 - k * SEG; let r1 = target; while (r1 < r0 + Math.PI * 2 * 4) r1 += Math.PI * 2;
+  const D = 6200, t0 = performance.now(); let lastTick = 0;
+  await new Promise(res => { const f = t => { const q = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - q, 3.2);
+      rot = r0 + (r1 - r0) * e;
+      const be = 1 - Math.pow(1 - q, 2.2); ballA = -Math.PI / 2 - (1 - be) * Math.PI * 2 * 7 + rot - r1;
+      ballR = q < .72 ? 268 : q < .9 ? 268 - (268 - 222) * ((q - .72) / .18) + Math.sin(q * 90) * 5 * (1 - q) : 222;
+      if (q > .72 && t - lastTick > 90 + q * 200){ lastTick = t; sfx('tick'); }
+      drawWheel(); if (q < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+  rot = ((rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); ballA = -Math.PI / 2; drawWheel();
+  let win = 0; for (const [key, v] of Object.entries(bets)){ const [, ok, m] = betInfo(key); if (ok(n)) win += v * (m + 1); }
+  const bt = Object.values(bets).reduce((a, b) => a + b, 0);
+  $('rtable').querySelectorAll('[data-k]').forEach(t => { const [, ok] = betInfo(t.dataset.k); if (ok(n)) t.classList.add('hit'); });
+  const cn = { g: 'VERDE', r: 'ROJO', b: 'NEGRO' }[col(n)];
+  $('rres').innerHTML = `<span class="num ${col(n)}">${n}</span><span>${cn}${n ? ' · ' + (n % 2 ? 'IMPAR' : 'PAR') : ''}<br><span style="color:${win ? '#3dff7a' : 'var(--mu)'}">${win ? '¡Ganas ' + win.toLocaleString('es-ES') + '!' : 'Esta vez no 😅'}</span></span>`;
+  RH.unshift(n); $('rhist').innerHTML = RH.slice(0, 12).map(x => `<span class="num ${col(x)}">${x}</span>`).join('');
+  $('rwin').textContent = win.toLocaleString('es-ES');
+  if (win){ setBal(bal + win, 1); sfx(win >= bt * 10 ? 'big' : 'win'); if (win >= bt * 10){ coins(50); } } else tone(160, .4, 'sawtooth', .06, 0, 80);
+  last = bets; bets = {}; hist = []; rBusy = false; lockR(false); rDraw();
+};
+function lockR(on){ ['rUndo', 'rClear', 'rRep', 'tabS'].forEach(i => $(i).disabled = on); $('rSpin').disabled = on; }
+rDraw();
+}
+</script>
+</body>
+</html>

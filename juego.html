@@ -63,6 +63,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .rk .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rk .gs{color:var(--mu);font-size:13px}
 .rk .pp{color:var(--gold);font:400 22px/1 'Bebas Neue',Impact,sans-serif;min-width:44px;text-align:right}
+.cas{display:block;margin-top:12px;color:#3dff7a;font-weight:800;font-size:14px;text-decoration:none}
 .over .msg{font-size:15px;color:var(--mu);font-weight:600;max-width:300px}
 </style>
 <div class="wrap">
@@ -74,7 +75,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <div class="row" style="width:100%;max-width:300px;margin-top:18px"><button class="main" id="go">⚽ Empezar</button><button id="rkIntro" aria-label="Ver ranking">🏆</button></div></div>
     <div class="over" id="end"><b id="endScore">3/5</b><div class="pts" id="endPts"></div><p id="endTitle">¡Buena tanda!</p><div class="msg" id="endMsg"></div>
       <input id="nm" maxlength="20" placeholder="Tu nombre para el ranking" autocomplete="nickname" enterkeyhint="done"><div class="row" style="width:100%;max-width:300px"><button class="main" id="save">🏆 Guardar en el ranking</button></div>
-      <div class="row" style="width:100%;max-width:320px;margin-top:18px"><button id="again">🔁 Otra tanda</button><button id="share">📋 Copiar</button></div></div>
+      <div class="row" style="width:100%;max-width:320px;margin-top:18px"><button id="again">🔁 Otra tanda</button><button id="share">📋 Copiar</button></div>
+      <a class="cas" id="cas" href="/casino.html">🎰 +0 fichas para el casino ›</a></div>
     <div class="over" id="rank"><b style="font-size:44px">🏆 Ranking</b><div class="tabs"><button id="tW" class="on">Esta semana</button><button id="tA">Siempre</button></div>
       <ul class="rk" id="rkList"><li>Cargando…</li></ul>
       <div class="row" style="width:100%;max-width:320px;margin-top:10px"><button class="main" id="rkPlay">⚽ Jugar</button><button id="rkClose">Cerrar</button></div></div>
@@ -216,7 +218,7 @@ function finish(){
   const sc = st.shots.filter(Boolean).length; st.phase = 'end';
   if (sc > best){ best = sc; try { localStorage.setItem('p3t_penaltis_best', best); } catch {} $('best').textContent = best + '/' + N; }
   const T = [['Hoy no es tu día', 'Mejor de portero el jueves 😅'], ['Flojito…', 'Calienta un poco más antes del partido'], ['Se puede mejorar', 'Concentración y al verde'], ['¡Buena tanda!', 'Listo para el jueves'], ['¡Crack!', 'Pichichi en potencia'], ['¡PERFECTO!', 'El portero aún te busca 🔥']][sc];
-  $('endScore').textContent = sc + '/' + N; $('endPts').textContent = st.pts + ' puntos'; $('nm').value = myName(); $('save').disabled = !sc; $('save').textContent = sc ? '🏆 Guardar en el ranking' : 'Mete al menos 1 para el ranking'; $('endTitle').textContent = T[0]; $('endMsg').textContent = T[1] + (sc === best && sc > 0 ? ' · ¡Nuevo récord!' : '');
+  $('endScore').textContent = sc + '/' + N; $('endPts').textContent = st.pts + ' puntos'; let fi = 0; try { fi = (+localStorage.getItem('p3t_casino_fichas') || 0) + st.pts; localStorage.setItem('p3t_casino_fichas', fi); } catch {} $('cas').textContent = st.pts ? `🎰 +${st.pts} fichas para el casino (tienes ${fi.toLocaleString('es-ES')}) ›` : `🎰 Casino: tienes ${fi.toLocaleString('es-ES')} fichas ›`; $('nm').value = myName(); $('save').disabled = !sc; $('save').textContent = sc ? '🏆 Guardar en el ranking' : 'Mete al menos 1 para el ranking'; $('endTitle').textContent = T[0]; $('endMsg').textContent = T[1] + (sc === best && sc > 0 ? ' · ¡Nuevo récord!' : '');
   $('end').classList.add('on'); help('');
 }
 function burst(px, py){ for (let i = 0; i < 46; i++) st.parts.push({ x: px, y: py, vx: (Math.random() - .5) * 5, vy: -Math.random() * 4 - 1, c: ['#f5c22b', '#e2272f', '#fff'][i % 3], l: 1 }); }

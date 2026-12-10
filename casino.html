@@ -48,7 +48,13 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
 .reels{position:relative;display:grid;grid-template-columns:repeat(5,var(--cell));gap:4px;justify-content:center;background:#0d0506;border-radius:12px;padding:6px;box-shadow:inset 0 0 18px #000}
 .reel{height:calc(var(--cell) * 3);overflow:hidden;border-radius:8px;background:linear-gradient(180deg,#f3e9dc,#fffaf2 30%,#fffaf2 70%,#e8dccb);position:relative}
-.reel.tease{box-shadow:0 0 0 2px var(--gold),0 0 22px var(--gold)}
+.reel.tease{animation:tease .35s ease-in-out infinite alternate}
+.reel.tease .strip{filter:blur(1.2px) brightness(1.08)}
+@keyframes tease{from{box-shadow:0 0 0 2px var(--gold),0 0 14px var(--gold)}to{box-shadow:0 0 0 4px #ff9d3b,0 0 34px #ff7b00}}
+.reel.third{animation:third .6s ease-out 2}
+@keyframes third{0%{box-shadow:0 0 0 0 #fff}40%{box-shadow:0 0 0 6px #fff,0 0 50px #ffdf73}100%{box-shadow:0 0 0 2px var(--gold)}}
+.machine.tense{animation:tense .12s infinite}
+@keyframes tense{50%{transform:translate(.6px,-.6px)}}
 .reel.exp{box-shadow:0 0 0 3px #3dff7a,0 0 26px #3dff7a}
 .reel.exp .c{background:rgba(61,255,122,.18)}
 .strip{will-change:transform}
@@ -122,6 +128,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .num{display:inline-grid;place-items:center;min-width:42px;height:42px;padding:0 6px;border-radius:50%;font:400 26px/1 var(--fd);color:#fff;border:2px solid rgba(255,255,255,.7)}
 .num.r{background:#c0141c}.num.b{background:#161616}.num.g{background:#0d7a32}
 .hist{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;min-height:26px}
+.rstats{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;margin:8px 0 0;font-size:12px;font-weight:800;color:var(--mu)}
+.rstats b{color:var(--ink)}
+.rstats .hot{color:#ff9d3b}.rstats .cold{color:#7fc8ff}
 .hist .num{min-width:26px;height:26px;font-size:15px;border-width:1px}
 .table{display:grid;grid-template-columns:60px 46px repeat(3,1fr);grid-template-rows:38px repeat(12,34px) 34px;gap:3px;margin-top:10px;background:#0b4a22;border:3px solid #8b6a14;border-radius:14px;padding:6px;box-shadow:inset 0 0 30px rgba(0,0,0,.5)}
 .t{position:relative;display:grid;place-items:center;border:1px solid rgba(255,255,255,.35);border-radius:6px;font:400 19px/1 var(--fd);color:#fff;cursor:pointer;user-select:none;letter-spacing:.5px}
@@ -173,7 +182,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   <section id="rul" class="hide">
     <div class="wheelbox"><div class="ptr"></div><canvas id="wheel" width="600" height="600" aria-label="Ruleta europea"></canvas></div>
     <div class="res" id="rres">Haz tus apuestas</div>
-    <div class="hist" id="rhist"></div>
+    <div class="hist" id="rhist"></div><div class="rstats" id="rstats"></div>
     <div class="table" id="rtable"></div>
     <div class="chips" id="chips"></div>
     <div class="rinfo"><span>Apostado <b id="rbet">0</b></span><span>Último premio <b id="rwin">0</b></span></div>
@@ -256,8 +265,19 @@ function sfx(k){
   if (k === 'scat') [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, .3, 'sine', .14, i * .12));
   if (k === 'boom'){ noise(.9, .7, 0, 500); tone(90, .7, 'sine', .4, 0, 30); }
   if (k === 'fall') tone(1200, .6, 'sine', .06, 0, 300);
+  if (k === 'third'){ noise(.5, .5, 0, 3000); [523, 784, 1046, 1568].forEach((f, i) => tone(f, .35, 'square', .1, i * .07)); }
   if (k === 'stamp'){ tone(140, .15, 'square', .12, 0, 60); noise(.12, .25, 0, 1800); }
   if (k === 'exp') tone(220, .5, 'sawtooth', .07, 0, 880);
+}
+const e3 = g => g.flat().filter(x => x === 'ESC').length >= 3;
+// redoble con tambor y tono que sube mientras giran los rodillos que faltan (con 2 escudos)
+function drumroll(startMs, endMs){
+  const a = A(); if (!a || !soundOn) return;
+  const start = startMs / 1000, T = (endMs - startMs) / 1000; if (T <= 0) return;
+  let t = 0, k = 0; while (t < T){ const q = t / T, gap = .16 - q * .11;
+    noise(.05, .18 + q * .25, start + t, 600 + q * 2400); if (k % 2 === 0) tone(180 + q * 700, .09, 'sawtooth', .04 + q * .05, start + t);
+    t += gap; k++; }
+  tone(300, T, 'triangle', .05, start, 1200);
 }
 $('snd').onclick = () => { soundOn = !soundOn; $('snd').textContent = soundOn ? '🔊 Sonido' : '🔇 Sin sonido'; };
 
@@ -287,10 +307,10 @@ $('betDn').onclick = () => { if (busy || FS) return; bi = Math.max(0, bi - 1); u
 $('betUp').onclick = () => { if (busy || FS) return; bi = Math.min(BETS.length - 1, bi + 1); updBet(); sfx('tick'); };
 updBet();
 function clearWin(){ document.querySelectorAll('.c.win,.c.dim').forEach(c => c.classList.remove('win', 'dim')); reelsEl.forEach(r => r.classList.remove('exp', 'tease')); }
-function spinReel(r, fin, dur){
-  const strip = reelsEl[r].firstChild, extra = 14 + r * 4, syms = [...grid[r], ...Array.from({ length: extra }, () => rndSym()), ...fin];
+function spinReel(r, fin, dur, fast){
+  const strip = reelsEl[r].firstChild, extra = fast ? Math.round(dur / 28) : 14 + r * 4, syms = [...grid[r], ...Array.from({ length: extra }, () => rndSym()), ...fin];
   strip.style.transition = 'none'; strip.innerHTML = syms.map(cellHTML).join(''); strip.style.transform = 'translateY(0)'; void strip.offsetHeight;
-  strip.style.transition = `transform ${dur}ms cubic-bezier(.25,.75,.3,1.06)`; strip.style.transform = `translateY(${-(syms.length - 3) * cellH()}px)`;
+  strip.style.transition = `transform ${dur}ms ${fast ? 'cubic-bezier(.3,.55,.2,1.02)' : 'cubic-bezier(.25,.75,.3,1.06)'}`; strip.style.transform = `translateY(${-(syms.length - 3) * cellH()}px)`;
   return new Promise(res => setTimeout(() => { strip.style.transition = 'none'; strip.innerHTML = fin.map(cellHTML).join(''); strip.style.transform = 'translateY(0)'; sfx('stop'); res(); }, dur));
 }
 async function countUp(el, from, to, ms = 700){ const t0 = performance.now(); return new Promise(res => { const f = t => { const q = Math.min(1, (t - t0) / ms); el.textContent = Math.round(from + (to - from) * q).toLocaleString('es-ES'); if (q < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); }); }
@@ -300,15 +320,22 @@ async function doSpin(free){
   const B = bet(), lb = B / NL;
   if (!free){ if (bal < B){ msg(bal < 10 ? 'Sin fichas: ve a los penaltis a por más ⚽' : 'No te llegan las fichas: baja la apuesta'); stopAuto(); if (bal < 10) intro(); return 0; } setBal(bal - B); }
   busy = true; clearWin(); $('winv').textContent = '0'; msg(free ? `Giro gratis · quedan ${FS.left}` : '¡Suerte!'); A();
-  const fin = free ? spinGridW(null, FS_ESC) : spinGrid(); let escSoFar = 0, teased = false;
+  const fin = free ? spinGridW(null, FS_ESC) : spinGrid(); let escSoFar = 0, teased = false, thirdShown = false;
   const ps = [];
+  let teaseEnd = 0, rollStart = 0, rollEnd = 0, rollFix = false, lastDur = 0;
   for (let r = 0; r < 5; r++){
-    let dur = 650 + r * 230;
-    if (!free && escSoFar === 2){ dur += 900 * (r - 1); reelsEl[r].classList.add('tease'); if (!teased){ teased = true; sfx('tease'); } msg('¡Uno más y entras al vestuario! 🤞'); }
-    ps.push(spinReel(r, fin[r], dur).then(() => reelsEl[r].classList.remove('tease')));
-    escSoFar += fin[r].filter(x => x === 'ESC').length;
+    let dur = 650 + r * 230, fast = false;
+    if (!free && escSoFar === 2){ fast = true; dur += 1100 * (r - 1); reelsEl[r].classList.add('tease'); teaseEnd = Math.max(teaseEnd, dur); if (!rollStart) rollStart = lastDur; if (!rollFix){ rollEnd = dur; if (fin[r].includes('ESC')) rollFix = true; }
+      if (!teased){ teased = true; msg('🔥 ¡DOS ESCUDOS! ¿Saldrá el tercero? 🤞'); $('mach').classList.add('hot'); setTimeout(() => FS || $('mach').classList.add('tense'), 650 + (r - 1) * 230); } }
+    const hasEsc = fin[r].includes('ESC'), wasTease = fast;
+    ps.push(spinReel(r, fin[r], dur, fast).then(() => { reelsEl[r].classList.remove('tease');
+      if (wasTease && hasEsc && !thirdShown){ thirdShown = true; reelsEl[r].classList.add('third'); sfx('third'); msg('💥 ¡¡TERCER ESCUDO!! ¡AL VESTUARIO!'); try { navigator.vibrate?.([80, 40, 160]); } catch {}
+        document.querySelectorAll('.reel.tease').forEach(x => x.classList.remove('tease')); }
+      if (r === 4 || (wasTease && hasEsc)){ $('mach').classList.remove('tense'); } }));
+    escSoFar += fin[r].filter(x => x === 'ESC').length; lastDur = dur;
   }
-  await Promise.all(ps); grid = fin;
+  if (teaseEnd) drumroll(rollStart, rollEnd);
+  await Promise.all(ps); grid = fin; $('mach').classList.remove('tense'); if (teased && !e3(fin)) { $('mach').classList.remove('hot'); msg('¡Uuuy! Casi… 😩'); tone(220, .6, 'sawtooth', .07, 0, 110); await sleep(500); }
   // giros gratis: los escudos nuevos se quedan pegados
   let retrig = false;
   if (free){
@@ -413,7 +440,7 @@ function drawWheel(){
   g = wx.createRadialGradient(-30, -30, 10, 0, 0, 175); g.addColorStop(0, '#ffe9a0'); g.addColorStop(.5, '#c79a1c'); g.addColorStop(1, '#5a3d05');
   wx.beginPath(); wx.arc(0, 0, 175, 0, 7); wx.fillStyle = g; wx.fill();
   wx.save(); wx.rotate(rot); for (let i = 0; i < 4; i++){ wx.rotate(Math.PI / 2); wx.fillStyle = '#e8c55a'; wx.fillRect(-7, 0, 14, 120); wx.beginPath(); wx.arc(0, 120, 14, 0, 7); wx.fill(); } wx.restore();
-  if (LOGOIMG.complete){ wx.save(); wx.beginPath(); wx.arc(0, 0, 62, 0, 7); wx.clip(); wx.rotate(rot + Math.PI / 2); wx.drawImage(LOGOIMG, -62, -62, 124, 124); wx.restore(); wx.beginPath(); wx.arc(0, 0, 62, 0, 7); wx.strokeStyle = '#f5c22b'; wx.lineWidth = 4; wx.stroke(); }
+  if (LOGOIMG.complete && LOGOIMG.naturalWidth){ wx.save(); wx.beginPath(); wx.arc(0, 0, 62, 0, 7); wx.clip(); wx.rotate(rot + Math.PI / 2); wx.drawImage(LOGOIMG, -62, -62, 124, 124); wx.restore(); wx.beginPath(); wx.arc(0, 0, 62, 0, 7); wx.strokeStyle = '#f5c22b'; wx.lineWidth = 4; wx.stroke(); }
   if (ballA !== null){ const bx = Math.cos(ballA) * ballR, by = Math.sin(ballA) * ballR; g = wx.createRadialGradient(bx - 3, by - 3, 1, bx, by, 11); g.addColorStop(0, '#fff'); g.addColorStop(1, '#b5b5b5'); wx.beginPath(); wx.arc(bx, by, 10, 0, 7); wx.fillStyle = g; wx.fill(); wx.strokeStyle = 'rgba(0,0,0,.4)'; wx.lineWidth = 1; wx.stroke(); }
   wx.restore();
 }
@@ -443,7 +470,17 @@ $('rUndo').onclick = () => { if (rBusy) return; const h = hist.pop(); if (!h) re
 $('rClear').onclick = () => { if (rBusy) return; const tot = Object.values(bets).reduce((a, b) => a + b, 0); setBal(bal + tot); bets = {}; hist = []; rDraw(); };
 $('rRep').onclick = () => { if (rBusy || !last) return; const tot = Object.values(last).reduce((a, b) => a + b, 0); if (Object.keys(bets).length) return;
   if (bal < tot){ $('rres').textContent = 'No te llegan las fichas para repetir'; return; } setBal(bal - tot); bets = { ...last }; hist = Object.entries(bets); sfx('coin'); rDraw(); };
-const RH = [];
+let RH = []; try { RH = JSON.parse(localStorage.getItem('p3t_ruleta_hist') || '[]').filter(n => Number.isInteger(n) && n >= 0 && n <= 36).slice(0, 100); } catch {}
+function rStats(){
+  $('rhist').innerHTML = RH.length ? RH.slice(0, 14).map((x, i) => `<span class="num ${col(x)}"${i ? '' : ' style="outline:2px solid var(--gold);outline-offset:1px"'}>${x}</span>`).join('') : '<span style="font-size:12px;color:var(--mu);font-weight:700">Aquí saldrán los últimos números</span>';
+  if (RH.length < 5){ $('rstats').innerHTML = ''; return; }
+  const L = RH.slice(0, 50), n = L.length, pc = f => Math.round(L.filter(f).length / n * 100);
+  const cnt = {}; L.forEach(x => cnt[x] = (cnt[x] || 0) + 1);
+  const hot = Object.entries(cnt).sort((a, b) => b[1] - a[1] || +a[0] - +b[0]).filter(([, c]) => c > 1).slice(0, 3).map(([x, c]) => `${x} <small>(${c} veces)</small>`).join(' · ');
+  const cold = [...Array(37).keys()].map(x => [x, RH.indexOf(x) < 0 ? 999 : RH.indexOf(x)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x]) => x).join(' · ');
+  $('rstats').innerHTML = `<span>Últimos ${n}:</span><span>🔴 <b>${pc(x => REDS.has(x))}%</b></span><span>⚫ <b>${pc(x => x && !REDS.has(x))}%</b></span><span>🟢 <b>${pc(x => x === 0)}%</b></span><span>Par <b>${pc(x => x && x % 2 === 0)}%</b></span><span>Impar <b>${pc(x => x % 2 === 1)}%</b></span>
+    ${hot ? `<span class="hot">🔥 Calientes: <b>${hot}</b></span>` : ''}<span class="cold">🧊 Los que más tardan: <b>${cold}</b></span>`;
+}
 $('rSpin').onclick = async () => {
   if (rBusy || !Object.keys(bets).length) return; rBusy = true; A(); lockR(true);
   $('rtable').querySelectorAll('.hit').forEach(t => t.classList.remove('hit')); $('rres').textContent = 'No va más…';
@@ -462,13 +499,13 @@ $('rSpin').onclick = async () => {
   $('rtable').querySelectorAll('[data-k]').forEach(t => { const [, ok] = betInfo(t.dataset.k); if (ok(n)) t.classList.add('hit'); });
   const cn = { g: 'VERDE', r: 'ROJO', b: 'NEGRO' }[col(n)];
   $('rres').innerHTML = `<span class="num ${col(n)}">${n}</span><span>${cn}${n ? ' · ' + (n % 2 ? 'IMPAR' : 'PAR') : ''}<br><span style="color:${win ? '#3dff7a' : 'var(--mu)'}">${win ? '¡Ganas ' + win.toLocaleString('es-ES') + '!' : 'Esta vez no 😅'}</span></span>`;
-  RH.unshift(n); $('rhist').innerHTML = RH.slice(0, 12).map(x => `<span class="num ${col(x)}">${x}</span>`).join('');
+  RH.unshift(n); RH = RH.slice(0, 100); try { localStorage.setItem('p3t_ruleta_hist', JSON.stringify(RH)); } catch {} rStats();
   $('rwin').textContent = win.toLocaleString('es-ES');
   if (win){ setBal(bal + win, 1); sfx(win >= bt * 10 ? 'big' : 'win'); if (win >= bt * 10){ coins(50); } } else tone(160, .4, 'sawtooth', .06, 0, 80);
   last = bets; bets = {}; hist = []; rBusy = false; lockR(false); rDraw();
 };
 function lockR(on){ ['rUndo', 'rClear', 'rRep', 'tabS'].forEach(i => $(i).disabled = on); $('rSpin').disabled = on; }
-rDraw();
+rDraw(); rStats();
 }
 </script>
 </body>

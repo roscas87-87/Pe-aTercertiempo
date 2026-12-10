@@ -65,6 +65,20 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'); if (!t) return;
   const fn = ACT[t.dataset.act]; if (fn){ e.preventDefault(); fn(t.dataset.arg, t, e); }
 });
+// ── Accesibilidad: lo que se puede tocar también funciona con teclado y lector de pantalla
+const A11Y_LABEL = { delMov:'Borrar movimiento', remind:'Recordar por WhatsApp', delMulta:'Quitar multa', payMultas:'Marcar multas como pagadas',
+  sponsorMove:'Mover patrocinador', sponsorEdit:'Editar patrocinador', music:'Música de la portada', adminBtn:'Acceso de administrador' };
+function a11y(root){
+  if (!root?.querySelectorAll) return;
+  root.querySelectorAll('[data-act]:not(button):not(a):not(input):not(select):not([tabindex])').forEach(el => { el.tabIndex = 0; el.setAttribute('role', 'button'); });
+  root.querySelectorAll('button:not([aria-label])').forEach(b => { if (/\p{L}{2,}/u.test(b.textContent)) return;
+    const l = b.title || A11Y_LABEL[b.dataset.act] || (b.dataset.act ? b.dataset.act.replace(/([A-Z])/g, ' $1').toLowerCase() : ''); if (l) b.setAttribute('aria-label', l); });
+}
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && a11y(n.parentElement || n)))).observe(document.body, { childList:true, subtree:true });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && sheets.length){ closeSheet(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-act]')){ e.preventDefault(); e.target.click(); }
+});
 const needAdmin = fn => (...a) => { if (!IS_ADMIN){ toast('🔒 Solo el administrador'); return; } return fn(...a); };
 ACT.adminBtn = () => IS_ADMIN
   ? confirmBox('¿Cerrar la sesión de administrador en este móvil?', 'Cerrar sesión', async () => { await signOut(auth); toast('👋 Sesión cerrada'); }, false)

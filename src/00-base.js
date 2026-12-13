@@ -150,11 +150,21 @@ function confetti(){
 }
 
 // Próximo día de partido (por defecto jueves a las 21:00)
-function nextMatchDate(){
+function regularMatchDate(){
   const { day, time } = cfg(); const [hh, mm] = time.split(':').map(Number);
   const d = new Date(); const t = new Date(d); t.setHours(hh||21, mm||0, 0, 0);
   let add = (day - d.getDay() + 7) % 7; if (add === 0 && d > new Date(t.getTime() + 2*3600e3)) add = 7;
   t.setDate(t.getDate() + add); return t;
+}
+// Días sin partido (festivos): config/noMatch = { 'AAAA-MM-DD': 'motivo' }
+const noMatch = () => S.config.noMatch || {};
+function nextMatchDate(){ const t = regularMatchDate(); for (let i = 0; i < 26 && noMatch()[ymd(t)] != null; i++) t.setDate(t.getDate() + 7); return t; }
+// Festivos fijos en España para sugerir (los que caigan en día de partido)
+const FESTIVOS = { '01-01': 'Año Nuevo', '01-06': 'Reyes', '05-01': 'Día del Trabajo', '08-15': 'Asunción', '10-12': 'Fiesta Nacional', '11-01': 'Todos los Santos', '12-06': 'Constitución', '12-08': 'Inmaculada', '12-24': 'Nochebuena', '12-25': 'Navidad', '12-31': 'Nochevieja' };
+function festivosSugeridos(){
+  const out = [], d = regularMatchDate(), nm = noMatch();
+  for (let i = 0; i < 53; i++){ const k = ymd(d), f = FESTIVOS[k.slice(5)]; if (f && nm[k] == null) out.push([k, f]); d.setDate(d.getDate() + 7); }
+  return out;
 }
 function lastMatchDay(){
   const d = new Date(); d.setDate(d.getDate() - ((d.getDay() - cfg().day + 7) % 7)); return ymd(d);

@@ -32,6 +32,8 @@ PAGES.inicio = () => {
   ps.filter(p => (p.cumple || p.bday?.slice(5)) === md).forEach(p =>
     h += `<div class="alert info">🎂 <span>¡Hoy es el cumpleaños de <b>${esc(p.name)}</b>! Felicidades 🎉</span></div>`);
 
+  if (!am?.scheduled){ const reg = regularMatchDate(), k = ymd(reg), why = noMatch()[k];
+    if (why != null) h += `<div class="alert info">🎄 <span>El <b>${reg.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</b> no hay partido${why ? ` (${esc(why)})` : ''}. Volvemos el <b>${nm.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</b> ⚽</span></div>`; }
   if (IS_ADMIN && am?.scheduled && am.date <= today()) h += `<div class="alert info tap" data-act="liveFinish" style="border-color:rgba(245,194,43,.5)">🏁 <span>${am.date === today() ? '¿Ya habéis jugado?' : `El partido del ${esc(fDay(am.date))} ya se jugó.`} <b>Pon el resultado final →</b></span></div>`;
   h += `<a class="card tap juego-cta" href="/juego.html"><span class="jc-ic">🎯</span><span><b>¿Quieres calentar?</b><small>Tanda de 5 penaltis · cada punto es 1 ficha para el casino 🎰</small></span><span class="jc-go">Jugar ›</span></a>`;
   { let fi = 0; try { fi = +localStorage.getItem('p3t_casino_fichas') || 0; } catch {}

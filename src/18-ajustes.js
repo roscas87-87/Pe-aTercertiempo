@@ -28,6 +28,13 @@ PAGES.ajustes = () => {
         : '<p class="tiny mu" style="margin-bottom:10px">Sube un MP3 y en la portada saldrá un botón 🔊 para ponerla. Suena solo si alguien lo pulsa, y se puede silenciar. Máximo 6 MB (unos 4-5 minutos).</p>'}
       <div class="row2"><button class="btn ghost" data-act="himnoUp">🎵 ${S.config.himno ? 'Cambiar canción' : 'Subir canción'}</button>${S.config.himno ? '<button class="btn danger" data-act="himnoDel">Quitar</button>' : '<span></span>'}</div>
       <p class="tiny mu" style="margin-top:8px">Usa una canción vuestra o una con permiso para usarla: la web es pública.</p></div>
+    <div class="card"><div class="h2" style="margin-top:0">📅 Días sin partido</div>
+      <p class="tiny mu" style="margin-bottom:10px">Festivos o semanas que no se juega. La cuenta atrás se los salta y en Inicio sale el aviso de cuándo se vuelve.</p>
+      ${(() => { const L = Object.entries(noMatch()).filter(([k]) => k >= today()).sort();
+        return L.length ? L.map(([k, w]) => `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--b1)"><span style="flex:1"><b>${(t => t[0].toUpperCase() + t.slice(1))(dt(k).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}</b>${w ? ` <span class="mu small">· ${esc(w)}</span>` : ''}</span><button class="btn danger" style="min-height:32px;padding:0 10px" data-act="noMatchDel" data-arg="${k}" aria-label="Quitar ${k}">✕</button></div>`).join('') : '<p class="small mu">No hay ningún día marcado.</p>'; })()}
+      ${(() => { const F = festivosSugeridos().slice(0, 4); return F.length ? `<p class="tiny mu" style="margin:12px 0 6px">Festivos que caen en día de partido:</p><div style="display:flex;flex-wrap:wrap;gap:6px">${F.map(([k, f]) => `<button class="btn ghost" style="min-height:34px;font-size:13px" data-act="noMatchAdd" data-arg="${k}|${esc(f)}">＋ ${dt(k).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} · ${esc(f)}</button>`).join('')}</div>` : ''; })()}
+      <div class="grid2" style="margin-top:12px"><input class="inp" type="date" id="nm-date" min="${today()}" aria-label="Fecha sin partido"><input class="inp" id="nm-why" maxlength="40" placeholder="Motivo (opcional)" aria-label="Motivo"></div>
+      <button class="btn ghost" style="width:100%;margin-top:8px" data-act="noMatchAdd">＋ Añadir día sin partido</button></div>
     <div class="card"><div class="h2" style="margin-top:0">🎯 Ranking del juego</div>
       <p class="tiny mu" style="margin-bottom:10px">Las tandas de penaltis que guarda la gente. Si alguien pone un nombre de broma o una puntuación rara, la puedes borrar.</p>
       <div class="row2"><button class="btn ghost" data-act="rkAdmin">👀 Ver y borrar</button><a class="btn ghost" href="/juego.html">⚽ Abrir el juego</a></div></div>
@@ -140,3 +147,12 @@ ACT.rkAdmin = needAdmin(async () => {
 });
 ACT.rkDel = needAdmin(async id => { if (!/^[-\w]+$/.test(id || '')) return; await dbUpdate({ ['ranking/' + id]: null }); closeAllSheets(); toast('🗑️ Borrada'); ACT.rkAdmin(); });
 ACT.rkClear = needAdmin(() => confirmBox('¿Vaciar todo el ranking del juego?', 'Vaciar', async () => { await dbUpdate({ ranking: null }); closeAllSheets(); toast('🗑️ Ranking vaciado'); }));
+
+// ── Días sin partido
+ACT.noMatchAdd = needAdmin(async arg => {
+  let k, w;
+  if (arg){ [k, w] = String(arg).split('|'); } else { k = $('#nm-date')?.value; w = ($('#nm-why')?.value || '').trim().slice(0, 40); }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(k || '')) return toast('Elige una fecha');
+  await update(ref(db, 'config/noMatch'), { [k]: w || '' }); toast(`📅 ${fDate(k, { day: 'numeric', month: 'long' })}: sin partido`);
+});
+ACT.noMatchDel = needAdmin(async k => { if (!/^\d{4}-\d{2}-\d{2}$/.test(k || '')) return; await update(ref(db, 'config/noMatch'), { [k]: null }); toast('Quitado'); });

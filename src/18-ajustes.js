@@ -21,8 +21,8 @@ PAGES.ajustes = () => {
         <div class="fg" style="display:flex;gap:6px"><input type="color" id="cf-cb" value="${esc(c.teamB.color)}" style="width:46px;height:46px;border:none;background:none;border-radius:10px"><input class="inp" id="cf-nb" value="${esc(c.teamB.name)}"></div></div>
       <button class="btn primary full" data-act="saveCfg">💾 Guardar</button></div>
     <div class="card"><div class="h2" style="margin-top:0">Foto de portada</div>
-      ${S.config.heroPhoto ? `<div style="height:130px;border-radius:14px;background:center/cover url('${esc(S.config.heroPhoto)}');margin-bottom:10px;border:1px solid var(--b2)"></div>` : '<p class="tiny mu" style="margin-bottom:10px">Pon una foto vuestra (del campo, del equipo…) de fondo en el cartel de la portada.</p>'}
-      <div class="row2"><button class="btn ghost" data-act="heroPhoto">📸 ${S.config.heroPhoto ? 'Cambiar' : 'Subir foto'}</button>${S.config.heroPhoto ? '<button class="btn danger" data-act="heroPhotoDel">Quitar</button>' : '<span></span>'}</div></div>
+      ${heroSrc() ? `<div style="height:130px;border-radius:14px;background:center/cover url('${esc(heroSrc())}');margin-bottom:10px;border:1px solid var(--b2)"></div>` : '<p class="tiny mu" style="margin-bottom:10px">Pon una foto vuestra (del campo, del equipo…) de fondo en el cartel de la portada.</p>'}
+      <div class="row2"><button class="btn ghost" data-act="heroPhoto">📸 ${heroSrc() ? 'Cambiar' : 'Subir foto'}</button>${heroSrc() ? '<button class="btn danger" data-act="heroPhotoDel">Quitar</button>' : '<span></span>'}</div></div>
     <div class="card"><div class="h2" style="margin-top:0">🎵 Música de la portada</div>
       ${S.config.himno ? `<div class="alert ok" style="margin-bottom:10px">🎵 <span><b>${esc(S.config.himno.name || 'Canción')}</b><br><span class="tiny">${(S.config.himno.size / 1048576).toFixed(1)} MB · sale el botón 🔊 en la portada</span></span></div>`
         : '<p class="tiny mu" style="margin-bottom:10px">Sube un MP3 y en la portada saldrá un botón 🔊 para ponerla. Suena solo si alguien lo pulsa, y se puede silenciar. Máximo 6 MB (unos 4-5 minutos).</p>'}
@@ -56,8 +56,8 @@ PAGES.ajustes = () => {
       <p class="tiny mu" style="margin-top:8px">Quita el chat, las votaciones, las convocatorias y los PIN de jugadores de la versión anterior.</p></div>
     <button class="btn danger full" data-act="adminBtn">Cerrar sesión de administrador</button>`;
 };
-ACT.heroPhoto = needAdmin(async () => { const ph = await pickPhoto(1200); if (!ph) return; await update(ref(db, 'config'), { heroPhoto: ph }); toast('✅ Foto de portada puesta'); });
-ACT.heroPhotoDel = needAdmin(async () => { await update(ref(db, 'config'), { heroPhoto: null }); toast('Foto quitada'); });
+ACT.heroPhoto = needAdmin(async () => { const ph = await pickPhoto(1000); if (!ph) return; await dbUpdate({ 'media/hero': ph, 'config/heroPhoto': null }); toast('✅ Foto de portada puesta'); });
+ACT.heroPhotoDel = needAdmin(async () => { await dbUpdate({ 'media/hero': null, 'config/heroPhoto': null }); toast('Foto quitada'); });
 ACT.saveCfg = needAdmin(async () => {
   await update(ref(db, 'config'), {
     'peña': $('#cf-name').value.trim() || 'Peña Tercer Tiempo', cuota: parseFloat($('#cf-cuota').value.replace(',', '.')) || 20, frecuencia: +$('#cf-freq').value,

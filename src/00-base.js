@@ -156,6 +156,8 @@ function regularMatchDate(){
   let add = (day - d.getDay() + 7) % 7; if (add === 0 && d > new Date(t.getTime() + 2*3600e3)) add = 7;
   t.setDate(t.getDate() + add); return t;
 }
+// Foto de portada: nueva ubicación (media/hero) o la antigua (config/heroPhoto) mientras se migra
+const heroSrc = () => S.hero || S.config.heroPhoto || '';
 // Días sin partido (festivos): config/noMatch = { 'AAAA-MM-DD': 'motivo' }
 const noMatch = () => S.config.noMatch || {};
 function nextMatchDate(){ const t = regularMatchDate(), st = typeof activeSeason === 'function' ? activeSeason()?.startDate : null;

@@ -7,7 +7,7 @@ PAGES.inicio = () => {
   const ps = players();
   const live = am && !am.scheduled && !am.mvpVoting, PA = am ? teamInfo(am,'A') : c.teamA, PB = am ? teamInfo(am,'B') : c.teamB;
   let h = `<div class="poster" ${live ? 'data-act="go" data-arg="partidos" style="cursor:pointer"' : ''}>
-    <div class="poster-bg ${S.config.heroPhoto ? '' : 'stripes'}" ${S.config.heroPhoto ? `style="background-image:url('${esc(S.config.heroPhoto)}')"` : ''}></div>
+    <div class="poster-bg ${heroSrc() ? '' : 'stripes'}" ${heroSrc() ? `style="background-image:url('${esc(heroSrc())}')"` : ''}></div>
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
       <div class="poster-club"><img src="/logo-128.jpg" alt="" width="42" height="42" decoding="async"><b>${esc(c.name.toUpperCase())}</b></div>

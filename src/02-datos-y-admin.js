@@ -11,6 +11,9 @@
   }, err => { console.error(path, err); toast('⚠️ Error de conexión con la base de datos', 4000); });
 });
 
+// La foto de portada va aparte (media/hero) para que cambiar un ajuste no vuelva a mandar la foto a todos
+onValue(ref(db, 'media/hero'), snap => { S.hero = snap.val() || null; if (UI.page === 'inicio' || UI.page === 'ajustes') render(); }, () => {});
+
 // ── ADMIN ───────────────────────────────────────────────────────
 // El admin entra con su cuenta (email y contraseña) de Firebase. La sesión se queda guardada
 // en el móvil hasta que pulse "Cerrar sesión". Las reglas de la base de datos solo dejan
@@ -23,6 +26,19 @@ function overlayPrivate(){ const pp = S.private?.players || {};
   Object.entries(pp).forEach(([k, v]) => { if (S.players[k]) PRIV_FIELDS.forEach(f => { if (v?.[f] != null) S.players[k][f] = v[f]; }); }); }
 // Una sola vez: sacar los datos privados de /players y borrar restos de versiones antiguas
 let migrating = false;
+// La foto de portada vivía dentro de config (se mandaba a todos con cada cambio de ajustes).
+// Al entrar el admin se pasa una sola vez a media/hero, más ligera (máx. 1000 px).
+let heroMigrating = false;
+async function migrateHero(){
+  const old = S.config.heroPhoto; if (!IS_ADMIN || !old || heroMigrating) return; heroMigrating = true;
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = old; });
+    const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const small = c.toDataURL('image/jpeg', .78);
+    await dbUpdate({ 'media/hero': small.length < old.length ? small : old, 'config/heroPhoto': null });
+  } catch (e) { console.warn('hero', e); } finally { heroMigrating = false; }
+}
 async function migratePrivate(){
   if (migrating || !IS_ADMIN || !S.privateLoaded) return;
   migrating = true;
@@ -57,7 +73,7 @@ onAuthStateChanged(auth, async u => {
   if (!ok){ UI.loginNow = false; toast('⚠️ Esta cuenta no tiene permiso de administrador', 4000); await signOut(auth); return; }
   setAdmin(true); if (UI.loginNow){ UI.loginNow = false; toast('✅ Modo administrador'); }
   errOff?.(); errOff = errorsListen();
-  privOff?.(); privOff = onValue(ref(db, 'private'), snap => { S.private = snap.val() || {}; S.privateLoaded = true; overlayPrivate(); clearMemo(); render(); migratePrivate(); }, () => {});
+  privOff?.(); privOff = onValue(ref(db, 'private'), snap => { S.private = snap.val() || {}; S.privateLoaded = true; overlayPrivate(); clearMemo(); render(); migratePrivate(); migrateHero(); }, () => {});
   if (S.config.adminPinHash || S.config.adminPin) update(ref(db, 'config'), { adminPinHash: null, adminPin: null }).catch(() => {}); // el PIN ya no se usa
 });
 const AUTH_ERR = { 'auth/invalid-credential':'Email o contraseña incorrectos', 'auth/wrong-password':'Email o contraseña incorrectos', 'auth/user-not-found':'Email o contraseña incorrectos',

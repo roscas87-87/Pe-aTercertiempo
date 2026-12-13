@@ -10,7 +10,7 @@ PAGES.mas = () => `<div class="h1">Más</div><div class="menu">
   <a href="#/resumen"><span>${ic('star')}</span><b>Resumen del año</b><small>El año de cada uno</small></a>
   <a href="/juego.html"><span>🎯</span><b>Juego</b><small>Tanda de penaltis para calentar</small></a>
   <a href="/casino.html"><span>🎰</span><b>Casino</b><small>Para los más ludópatas · fichas de mentira</small></a>
-  <a href="/privacidad.html"><span>🔐</span><b>Privacidad</b><small>Qué datos guarda la web y cómo borrarlos</small></a>
+  <a href="/privacidad.html"><span>🔐</span><b>Privacidad y aviso legal</b><small>Qué datos guarda la web y quién la lleva</small></a>
   <a href="#/patrocinadores"><span>🤝</span><b>Patrocinadores</b><small>Los que nos apoyan</small></a>
   <a href="#/calendario"><span>${ic('cal')}</span><b>Calendario</b><small>Eventos y quedadas</small></a>
   <a href="#/noticias"><span>${ic('mega')}</span><b>Noticias</b><small>Avisos de la peña</small></a>

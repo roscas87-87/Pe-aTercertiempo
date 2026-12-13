@@ -55,7 +55,7 @@ function historyView(){
 
 ACT.matchDetail = k => {
   const m = {...S.matches[k], _key:k}; if (!m.date && !m.teamA) return;
-  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(x => x._key === k) + 1;
+  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(x => x._key === k) + 1 + jPrev(s);
   const A = teamInfo(m,'A'), B = teamInfo(m,'B');
   const plist = T => T.players.map(p => {
     const g = m.goalScorers?.[p] || 0, a = m.assists?.[p] || 0, y = m.yellowCards?.[p] || 0, r = m.redCards?.[p] || 0;

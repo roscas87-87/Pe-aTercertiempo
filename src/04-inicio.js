@@ -11,7 +11,7 @@ PAGES.inicio = () => {
     <div class="poster-shade"></div><div class="poster-glow"></div>
     <div class="poster-in">
       <div class="poster-club"><img src="/logo.jpg?v=33" alt="" width="42" height="42"><b>${esc(c.name.toUpperCase())}</b></div>
-      <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
+      <span class="poster-j">${live ? 'EN DIRECTO' : 'JORNADA ' + (ms.length + jPrev(act) + 1)}${act ? ' · ' + esc(act.name.toUpperCase()) : ''}</span>
       <div class="poster-vs">
         <div class="pteam"><div class="pshirt">${shirt(PA.color)}</div><b>${esc(PA.name)}</b><small>${am?.scheduled ? plural(PA.players.length,'convocado') : ''}</small></div>
         <div class="pvs">${live ? '' : 'VS'}${am?.scheduled && !live ? (() => { const pa = am.pred ?? winProb(PA.players, PB.players); return pa == null ? '' : `<div class="pvs-p">🔮 ${Math.round(pa*100)}–${100-Math.round(pa*100)}</div>`; })() : ''}</div>
@@ -32,6 +32,8 @@ PAGES.inicio = () => {
   ps.filter(p => (p.cumple || p.bday?.slice(5)) === md).forEach(p =>
     h += `<div class="alert info">🎂 <span>¡Hoy es el cumpleaños de <b>${esc(p.name)}</b>! Felicidades 🎉</span></div>`);
 
+  if (act?.startDate > today()) h += `<div class="alert info">🏁 <span><b>${esc(act.name)}</b> empieza el <b>${fDate(act.startDate, { weekday: 'long', day: 'numeric', month: 'long' })}</b>. ¡Id calentando! 🔥</span></div>`;
+  else if (act?.endPlanned && today() > act.endPlanned) h += `<div class="alert info${IS_ADMIN ? ' tap" data-act="go" data-arg="temporadas' : ''}">🏖️ <span><b>${esc(act.name)}</b> terminaba el ${fDate(act.endPlanned, { day: 'numeric', month: 'long' })}.${IS_ADMIN ? ' <b>Ciérrala en Temporadas</b> para ver los premios →' : ' ¡Gracias por la temporada!'}</span></div>`;
   if (!am?.scheduled){ const reg = regularMatchDate(), k = ymd(reg), why = noMatch()[k];
     if (why != null) h += `<div class="alert info">🎄 <span>El <b>${reg.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</b> no hay partido${why ? ` (${esc(why)})` : ''}. Volvemos el <b>${nm.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</b> ⚽</span></div>`; }
   if (IS_ADMIN && am?.scheduled && am.date <= today()) h += `<div class="alert info tap" data-act="liveFinish" style="border-color:rgba(245,194,43,.5)">🏁 <span>${am.date === today() ? '¿Ya habéis jugado?' : `El partido del ${esc(fDay(am.date))} ya se jugó.`} <b>Pon el resultado final →</b></span></div>`;

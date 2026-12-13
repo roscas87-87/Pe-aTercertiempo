@@ -158,7 +158,10 @@ function regularMatchDate(){
 }
 // Días sin partido (festivos): config/noMatch = { 'AAAA-MM-DD': 'motivo' }
 const noMatch = () => S.config.noMatch || {};
-function nextMatchDate(){ const t = regularMatchDate(); for (let i = 0; i < 26 && noMatch()[ymd(t)] != null; i++) t.setDate(t.getDate() + 7); return t; }
+function nextMatchDate(){ const t = regularMatchDate(), st = typeof activeSeason === 'function' ? activeSeason()?.startDate : null;
+  for (let i = 0; i < 60 && (noMatch()[ymd(t)] != null || (st && ymd(t) < st)); i++) t.setDate(t.getDate() + 7); return t; }
+// Jornadas jugadas antes de usar la web (para peñas que empiezan con la temporada ya empezada)
+const jPrev = s => Math.max(0, parseInt(s?.jPrev) || 0);
 // Festivos fijos en España para sugerir (los que caigan en día de partido)
 const FESTIVOS = { '01-01': 'Año Nuevo', '01-06': 'Reyes', '05-01': 'Día del Trabajo', '08-15': 'Asunción', '10-12': 'Fiesta Nacional', '11-01': 'Todos los Santos', '12-06': 'Constitución', '12-08': 'Inmaculada', '12-24': 'Nochebuena', '12-25': 'Navidad', '12-31': 'Nochevieja' };
 function festivosSugeridos(){

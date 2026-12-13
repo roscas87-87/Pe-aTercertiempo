@@ -78,7 +78,7 @@ ACT.rtab = t => { UI.rankTab = t; render(true); };
 ACT.shareTable = () => {
   const s = UI.rankSeason === '-' ? null : UI.rankSeason ? seasonObj(UI.rankSeason) : activeSeason();
   const t = table(s);
-  wa(`🏆 *${cfg().name}* — ${s ? s.name : 'Clasificación'}\nJornada ${matchesOf(s).length}\n\n`
+  wa(`🏆 *${cfg().name}* — ${s ? s.name : 'Clasificación'}\nJornada ${matchesOf(s).length + jPrev(s)}\n\n`
     + t.map((p,i) => `${['🥇','🥈','🥉'][i] || (i+1)+'.'} ${p.name}${isGuest(p._key) ? ' (inv.)' : ''} — *${p.pts}* pts (${p.played} PJ)`).join('\n') + `\n\n👉 ${location.origin}/#/clasificacion`);
 };
 document.addEventListener('change', e => {

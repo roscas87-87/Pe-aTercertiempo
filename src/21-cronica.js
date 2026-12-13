@@ -1,7 +1,7 @@
 // ── 3. CRÓNICA AUTOMÁTICA ───────────────────────────────────────
 function cronica(m){
   const c = cfg(), A = teamInfo(m, 'A'), B = teamInfo(m, 'B'), sA = +m.scoreA || 0, sB = +m.scoreB || 0;
-  const s = m.seasonId ? seasonObj(m.seasonId) : null, sms = matchesOf(s), j = sms.findIndex(x => x._key === m._key) + 1;
+  const s = m.seasonId ? seasonObj(m.seasonId) : null, sms = matchesOf(s), j = sms.findIndex(x => x._key === m._key) + 1 + jPrev(s);
   let seed = hashStr(m._key || 'x'); const pick = a => a[(seed = (seed * 31 + 7) % 2147483647) % a.length];
   const W = m.winner === 'A' ? A : m.winner === 'B' ? B : null, L = W === A ? B : W ? A : null;
   const hi = Math.max(sA, sB), lo = Math.min(sA, sB), d = hi - lo, N = k => `*${pName(k)}*`;

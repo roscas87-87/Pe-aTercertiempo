@@ -3,12 +3,15 @@ PAGES.temporadas = () => {
   const act = activeSeason(); let h = `<div class="h1">Temporadas</div>`;
   if (act){
     const t = table(act), ms = matchesOf(act);
-    h += `<div class="card goldish"><div style="display:flex;justify-content:space-between;align-items:center"><span class="bdg ok">● En curso</span><span class="tiny mu">Desde ${fDate(act.startDate)}</span></div>
+    h += `<div class="card goldish"><div style="display:flex;justify-content:space-between;align-items:center"><span class="bdg ok">● En curso</span><span class="tiny mu">${fDate(act.startDate)}${act.endPlanned ? ' → ' + fDate(act.endPlanned) : ''}</span></div>
       <div style="font-family:var(--fd);font-size:32px;margin:8px 0 2px">${esc(act.name)}</div>
-      <div class="mu small" style="margin-bottom:12px">${plural(ms.length,'jornada')} · ${plural(rosterSize(act),'jugador','jugadores')}${act.initial && Object.keys(act.initial).length ? ' · con puntos iniciales' : ''}</div>
+      ${(() => { if (!act.endPlanned || !act.startDate) return ''; const a = dt(act.startDate), z = dt(act.endPlanned), q = Math.max(0, Math.min(1, (Date.now() - a) / (z - a || 1))), left = Math.max(0, Math.ceil((z - Date.now()) / (7 * 864e5)));
+        return `<div style="margin:8px 0 4px;height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden"><div style="height:100%;width:${Math.round(q * 100)}%;background:linear-gradient(90deg,var(--gold),#ffdf73)"></div></div><div class="tiny mu" style="margin-bottom:8px">${q >= 1 ? 'Temporada terminada' : `${Math.round(q * 100)}% de la temporada · quedan unas ${plural(left, 'semana')}`}</div>`; })()}
+      <div class="mu small" style="margin-bottom:12px">${plural(ms.length + jPrev(act),'jornada')}${jPrev(act) ? ` (${jPrev(act)} antes de la web)` : ''} · ${plural(rosterSize(act),'jugador','jugadores')}${act.initial && Object.keys(act.initial).length ? ' · con puntos iniciales' : ''}</div>
       ${t.length ? miniTable(t.slice(0,5)) : '<div class="alert info">Aún no hay partidos. ¡Al próximo partido arranca!</div>'}
       <button class="btn ghost full" style="margin-top:10px" data-act="go" data-arg="clasificacion">📊 Clasificación completa</button>
       ${IS_ADMIN ? `<div class="row2" style="margin-top:8px"><button class="btn ghost" data-act="seasonRoster">👥 Jugadores</button><button class="btn ghost" data-act="seasonEdit">✏️ Puntos iniciales</button></div>
+        <button class="btn ghost full" style="margin-top:8px" data-act="seasonDates">📅 Fechas y jornadas</button>
         <button class="btn gold full" style="margin-top:8px" data-act="seasonClose">🏁 Cerrar temporada</button>` : ''}
       ${ms.length >= 2 ? `<button class="btn ghost full" style="margin-top:8px" data-act="gala" data-arg="${esc(act._key)}">🏅 Premios (de momento)</button>` : ''}</div>`;
   } else {
@@ -77,6 +80,9 @@ ACT.seasonNew = needAdmin(() => {
   const b = openSheet('🆕 Nueva temporada', `
     <div class="grid2"><div class="fg"><label class="fl">Nombre</label><input class="inp" id="sn-name" value="${esc(defaultSeasonName())}"></div>
       <div class="fg"><label class="fl">Empieza</label><input class="inp" type="date" id="sn-start" value="${today()}"></div></div>
+    <div class="grid2"><div class="fg"><label class="fl">Acaba (más o menos)</label><input class="inp" type="date" id="sn-end" value="${defaultSeasonEnd()}"></div>
+      <div class="fg"><label class="fl">Jornadas ya jugadas</label><input class="inp" type="number" inputmode="numeric" min="0" max="60" id="sn-jprev" value="0"></div></div>
+    <p class="tiny mu" style="margin:-4px 0 14px">Si empezáis a usar la web con la temporada ya empezada, pon cuántas jornadas se han jugado y la numeración seguirá desde ahí.</p>
     <label class="fl">1 · ¿Quién juega esta temporada?</label>
     <div id="sn-players" style="margin-bottom:16px"></div>
     <label class="fl">2 · ¿Cómo empieza?</label>
@@ -112,7 +118,9 @@ ACT.seasonNew = needAdmin(() => {
       players().forEach(p => { if (p.bonusPoints) upd[`players/${p._key}/bonusPoints`] = null; });
     }
     const initial = mode === 'manual' ? Object.fromEntries(Object.entries(readInitial(b)).filter(([k]) => sel.has(k))) : {};
-    upd['seasons/' + id] = { name, startDate, status:'active', roster: Object.fromEntries([...sel].map(k => [k, true])), initial, createdAt: Date.now() };
+    const endPlanned = $('#sn-end', b).value || null, jp = Math.max(0, Math.min(60, parseInt($('#sn-jprev', b).value) || 0));
+    if (endPlanned && endPlanned <= startDate){ toast('⚠️ La fecha de fin tiene que ser después del inicio'); return; }
+    upd['seasons/' + id] = { name, startDate, ...(endPlanned ? { endPlanned } : {}), ...(jp ? { jPrev: jp } : {}), status:'active', roster: Object.fromEntries([...sel].map(k => [k, true])), initial, createdAt: Date.now() };
     upd['config/activeSeason'] = id;
     await dbUpdate(upd); closeAllSheets(); confetti(); toast(`🏁 ¡${esc(name)} en marcha con ${sel.size} jugadores!`);
   };
@@ -159,3 +167,21 @@ ACT.seasonClose = needAdmin(() => {
   }, false);
 });
 
+
+// Fin de temporada por defecto: el 30 de junio siguiente
+function defaultSeasonEnd(){ const d = new Date(), y = d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear(); return y + '-06-30'; }
+ACT.seasonDates = needAdmin(() => {
+  const act = activeSeason(); if (!act) return;
+  const b = openSheet('📅 Fechas y jornadas', `<p class="mu small" style="margin-bottom:12px">Cuándo empieza y cuándo acaba ${esc(act.name)}. La fecha de fin es orientativa: la temporada se cierra cuando tú le das a “Cerrar temporada”.</p>
+    <div class="grid2"><div class="fg"><label class="fl">Empieza</label><input class="inp" type="date" id="sd-start" value="${esc(act.startDate || today())}"></div>
+      <div class="fg"><label class="fl">Acaba (más o menos)</label><input class="inp" type="date" id="sd-end" value="${esc(act.endPlanned || '')}"></div></div>
+    <div class="fg"><label class="fl">Jornadas jugadas antes de usar la web</label><input class="inp" type="number" inputmode="numeric" min="0" max="60" id="sd-jprev" value="${jPrev(act)}"></div>
+    <p class="tiny mu">Ahora mismo vais por la <b>jornada ${matchesOf(act).length + jPrev(act)}</b>. Si en vuestra liga ya se habían jugado jornadas antes de empezar con la web, ponlas aquí y la numeración se corrige en todos lados.</p>
+    <div class="sheet-foot"><button class="btn primary full" id="sd-save">💾 Guardar</button></div>`);
+  $('#sd-save', b).onclick = async () => {
+    const st = $('#sd-start', b).value, en = $('#sd-end', b).value || null, jp = Math.max(0, Math.min(60, parseInt($('#sd-jprev', b).value) || 0));
+    if (!st) return toast('⚠️ Pon la fecha de inicio');
+    if (en && en <= st) return toast('⚠️ La fecha de fin tiene que ser después del inicio');
+    await update(ref(db, 'seasons/' + act._key), { startDate: st, endPlanned: en, jPrev: jp || null }); closeAllSheets(); toast('✅ Temporada actualizada');
+  };
+});

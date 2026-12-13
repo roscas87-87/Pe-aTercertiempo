@@ -27,7 +27,7 @@ async function headAt(x, W, sub){ await logoAt(x, 104, 104, 56); const c = cfg()
 // ── 6. JUGADOR DE LA JORNADA (imagen del MVP en su cromo) ───────
 async function mvpCanvas(m){
   const k = m.mvp, W = 1080, H = 1350, { cv, x } = await baseCanvas(W, H), p = person(k);
-  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(q => q._key === m._key) + 1;
+  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(q => q._key === m._key) + 1 + jPrev(s);
   glowAt(x, W / 2, 700, 640, .38);
   await headAt(x, W, (j ? `Jornada ${j} · ` : '') + fDay(m.date));
   x.fillStyle = '#fff'; x.font = `108px ${CFD}`; x.fillText('JUGADOR DE LA JORNADA', W / 2, 290, W - 70);

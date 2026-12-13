@@ -119,7 +119,7 @@ function matchEditor(mode, m, key){
       if (mode === 'direct') resetBuilder();
       closeAllSheets(); UI.partidosTab = 'historial'; location.hash = '#/partidos'; render(true);
       confetti();
-      const j = matchesOf(act).findIndex(x => x._key === k) + 1;
+      const j = matchesOf(act).findIndex(x => x._key === k) + 1 + jPrev(act);
       const sb = openSheet('✅ ¡Partido guardado!', `<div class="board center"><span class="final-tag">FINAL</span>${scoreLine({...rec,_key:k})}</div>
         <p class="mu small center" style="margin-bottom:14px">${j ? `Jornada ${j} · ` : ''}la clasificación, los cromos y los logros ya están actualizados. Ahora, al grupo:</p>
         <button class="btn gold full" data-act="resultImg" data-arg="${k}">🖼️ Imagen del resultado</button>

@@ -4,7 +4,7 @@ ACT.delMatch = needAdmin(k => confirmBox('¿Borrar este partido? Se quitará de 
 
 function resultText(m){
   const c = cfg(), A = teamInfo(m,'A'), B = teamInfo(m,'B');
-  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(x => x._key === m._key) + 1;
+  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(x => x._key === m._key) + 1 + jPrev(s);
   const g = Object.entries(m.goalScorers||{}).filter(([,n]) => n>0).sort((a,b)=>b[1]-a[1]).map(([k,n]) => pName(k) + (n>1?' ×'+n:'')).join(', ');
   const t = table(s).slice(0, 5);
   return `⚽ *${c.name}*${j ? ` — Jornada ${j}` : ''}\n📅 ${fDay(m.date)}\n\n`
@@ -22,7 +22,7 @@ function rrect(x, X, Y, w, h, r, fill, stroke){
 }
 async function resultCanvas(m){
   const c = cfg(), A = teamInfo(m,'A'), B = teamInfo(m,'B');
-  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(x => x._key === m._key) + 1;
+  const s = m.seasonId ? seasonObj(m.seasonId) : null, j = matchesOf(s).findIndex(x => x._key === m._key) + 1 + jPrev(s);
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
   try { await Promise.all([document.fonts.load('100px "Bebas Neue"'), document.fonts.load('700 40px Inter'), document.fonts.load('800 40px Inter')]); } catch {}
   const FD = '"Bebas Neue", Impact, "Arial Narrow", sans-serif', FB = 'Inter, system-ui, sans-serif';

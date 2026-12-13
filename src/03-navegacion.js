@@ -21,7 +21,7 @@ function render(now){
     const c = cfg();
     $('#hdr-title').firstChild.textContent = c.name.toUpperCase();
     const act = activeSeason();
-    $('#hdr-sub').textContent = act ? `${act.name} · Jornada ${matchesOf(act).length}` : (IS_ADMIN ? 'Modo administrador' : ' ');
+    $('#hdr-sub').textContent = act ? `${act.name} · Jornada ${matchesOf(act).length + jPrev(act)}` : (IS_ADMIN ? 'Modo administrador' : ' ');
     if (loaded.size < 3){ return; }
     if (IS_ADMIN && loaded.has('guests') && loaded.has('players') && Object.keys(S.guests || {}).length && !render._mig){
       render._mig = true; const upd = {};
@@ -29,7 +29,7 @@ function render(now){
       dbUpdate(upd);
     }
     if (!render._splash){ render._splash = true;
-      const sub = $('#in-sub'), act0 = activeSeason(); if (sub && act0) sub.textContent = `${act0.name} · Jornada ${matchesOf(act0).length + (S.activeMatch ? 1 : 0)}`.toUpperCase();
+      const sub = $('#in-sub'), act0 = activeSeason(); if (sub && act0) sub.textContent = `${act0.name} · Jornada ${matchesOf(act0).length + jPrev(act0) + (S.activeMatch ? 1 : 0)}`.toUpperCase();
       const done = window.__introDone = () => { window.__introDone = null; $('#splash')?.classList.add('out'); setTimeout(() => $('#splash')?.remove(), 700); };
       setTimeout(() => window.__introDone && done(), Math.max(0, (window.__introEnd || 0) - Date.now())); }
     const anim = UI.anim; UI.anim = false;

@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://*.firebaseio.com 'sha256-ti5sfuj9f8b2NFEfEABmfolrFbw+aCErR6hWa90Qe8k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.googleapis.com https://www.gstatic.com; frame-src https://*.firebaseapp.com https://*.firebaseio.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0c0809">
 <meta name="description" content="La web de la Peña Tercer Tiempo: partidos de cada jueves, clasificación, jugadores, premios y estadísticas.">
@@ -28,15 +30,15 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://pena3tiempo-default-rtdb.firebaseio.com">
-<link rel="modulepreload" href="/app.js?v=40">
+<link rel="modulepreload" href="/app.js?v=41">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=40">
+<link rel="stylesheet" href="/styles.css?v=41">
 </head>
 <body>
 <div id="splash"><div class="in-beam l"></div><div class="in-beam r"></div><div class="in-flash"></div><div class="in-ring"></div>
-<img class="in-logo" src="/logo-256.jpg?v=40" alt="" width="132" height="132"><div class="in-t"><span>PEÑA</span><b>TERCER TIEMPO</b></div>
+<img class="in-logo" src="/logo-256.jpg?v=41" alt="" width="132" height="132"><div class="in-t"><span>PEÑA</span><b>TERCER TIEMPO</b></div>
 <div class="in-sub" id="in-sub">3TIEMPOSFC.ES</div><div class="sp-bar"><i></i></div><div class="in-grass"></div><div class="in-ball">⚽</div><div class="in-skip">Toca para saltar</div></div>
 <script>(function(){var s=document.getElementById('splash');try{var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(sessionStorage.getItem('p3t_intro')||rm){s.classList.add('quick')}else{sessionStorage.setItem('p3t_intro','1');s.classList.add('full');window.__introEnd=Date.now()+3000}}catch(e){s.classList.add('quick')}
@@ -44,7 +46,7 @@ s.addEventListener('click',function(){window.__introEnd=0;if(window.__introDone)
 
 <a class="skip" href="#app">Saltar al contenido</a>
 <header class="hdr">
-  <img class="hdr-logo" src="/logo-256.jpg?v=40" alt="Escudo" width="34" height="34">
+  <img class="hdr-logo" src="/logo-128.jpg" alt="Escudo" width="34" height="34">
   <div class="hdr-t" id="hdr-title">PEÑA TERCER TIEMPO<small id="hdr-sub">&nbsp;</small></div>
   <button class="hdr-btn" id="hdr-admin" data-act="adminBtn">🔒 Admin</button>
 </header>
@@ -52,6 +54,7 @@ s.addEventListener('click',function(){window.__introEnd=0;if(window.__introDone)
 <main id="app" tabindex="-1">
   <div class="skel"></div><div class="skel"></div><div class="skel"></div>
 </main>
+<footer class="legal"><a href="/privacidad.html">Privacidad</a> · <span>Peña Tercer Tiempo</span></footer>
 
 <nav class="nav" aria-label="Secciones"><div class="nav-in">
   <a href="#/inicio" data-nav="inicio"><span class="ic" aria-hidden="true">🏠</span>Inicio</a>
@@ -64,6 +67,6 @@ s.addEventListener('click',function(){window.__introEnd=0;if(window.__introDone)
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file-photo" accept="image/*" hidden>
 
-<script type="module" src="/app.js?v=40"></script>
+<script type="module" src="/app.js?v=41"></script>
 </body>
 </html>

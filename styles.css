@@ -586,3 +586,7 @@ details.dt2[open] summary::before{content:'▾ '}
 .casino-cta small{display:block;color:#e6d7ef;font-size:12px;margin-top:2px}
 .casino-cta strong{color:var(--gold)}
 .casino-cta .jc-go{margin-left:auto;font-weight:800;color:var(--gold);white-space:nowrap}
+
+/* Pie con enlace legal (fuera de main, encima de la barra de abajo) */
+.legal{position:relative;z-index:1;max-width:560px;margin:calc(-1 * (var(--nav) + 18px + env(safe-area-inset-bottom,0))) auto 0;padding:0 14px calc(var(--nav) + 14px + env(safe-area-inset-bottom,0));text-align:center;font-size:11.5px;color:var(--mu)}
+.legal a{color:var(--mu);text-decoration:underline}

@@ -590,3 +590,6 @@ details.dt2[open] summary::before{content:'▾ '}
 /* Pie con enlace legal (fuera de main, encima de la barra de abajo) */
 .legal{position:relative;z-index:1;max-width:560px;margin:calc(-1 * (var(--nav) + 18px + env(safe-area-inset-bottom,0))) auto 0;padding:0 14px calc(var(--nav) + 14px + env(safe-area-inset-bottom,0));text-align:center;font-size:11.5px;color:var(--mu)}
 .legal a{color:var(--mu);text-decoration:underline}
+
+/* el título de la cabecera es un h1: que no cambie de aspecto */
+h1.hdr-t{margin:0;font-weight:inherit}

@@ -29,6 +29,8 @@ function histHtml(k){
   const n = 8, more = ms.length > n;
   return `<div class="h2">📋 Sus partidos <span class="mu small" style="font-family:var(--fb);letter-spacing:0">${ms.length}</span></div>
     <div class="card" style="padding:4px 12px" id="hist-${esc(k)}">${ms.slice(0, n).map(row).join('')}
-      ${more ? `<div class="hist-more" style="display:none">${ms.slice(n).map(row).join('')}</div><button class="btn ghost full sm" style="margin:6px 0" onclick="this.previousElementSibling.style.display='block';this.remove()">Ver los ${ms.length} partidos</button>` : ''}</div>`;
+      ${more ? `<div class="hist-more" style="display:none">${ms.slice(n).map(row).join('')}</div><button class="btn ghost full sm" style="margin:6px 0" data-act="histMore">Ver los ${ms.length} partidos</button>` : ''}</div>`;
 }
 
+
+ACT.histMore = (_, el) => { const p = el?.previousElementSibling; if (p) p.style.display = 'block'; el?.remove(); };

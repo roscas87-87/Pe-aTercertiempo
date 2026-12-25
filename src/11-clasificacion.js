@@ -22,6 +22,7 @@ PAGES.clasificacion = () => {
         <td>${p.played}</td><td>${p.wins}</td><td>${p.draws}</td><td>${p.losses}</td><td>${p.goals}</td><td class="pts">${cnt(p.pts)}</td></tr>`; }).join(''); })()}
       </tbody></table></div>
       <div class="mu tiny center" style="margin:-4px 0 12px">Victoria 3 · Empate 1 · Derrota 0 · <span class="fdot V" style="display:inline-block"></span><span class="fdot E" style="display:inline-block;margin:0 2px"></span><span class="fdot D" style="display:inline-block"></span> últimos 5 · ▲▼ puestos desde la jornada anterior</div>
+      ${hotStreaksHtml(s)}
       ${evolutionChart(s, t)}`;
   } else if (UI.rankTab === 'zamora'){
     // Trofeo Zamora: el portero menos goleado (por partido)

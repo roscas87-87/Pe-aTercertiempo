@@ -62,6 +62,8 @@ ACT.profile = k => {
       <div class="stat"><div class="v gold">${cnt(st.mvp)}</div><div class="l">MVP</div></div>
     </div>
     ${st.form.length ? `<div style="display:flex;align-items:center;gap:6px;margin-top:12px" class="small mu">Últimos partidos: ${st.form.slice(-5).map(r => `<span class="bdg ${r==='V'?'ok':r==='E'?'warn':'no'}">${r}</span>`).join('')}</div>` : ''}
+    ${streaksHtml(k, act)}
+    ${playerChart(k, act)}
     ${(() => { const ms = allMatches().filter(m => sideOf(m, k)); if (ms.length < 2) return '';
       const mate = pairsOf(ms).filter(x => (x.a === k || x.b === k) && x.n >= 2).sort((a,b) => b.v - a.v || pct(b.v,b.n) - pct(a.v,a.n))[0];
       const nem = rivalsOf(ms).filter(r => r.x === k && r.d >= 2 && r.d > r.v).sort((a,b) => b.d - a.d)[0];

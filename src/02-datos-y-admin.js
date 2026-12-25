@@ -73,7 +73,7 @@ onAuthStateChanged(auth, async u => {
   if (!ok){ UI.loginNow = false; toast('⚠️ Esta cuenta no tiene permiso de administrador', 4000); await signOut(auth); return; }
   setAdmin(true); if (UI.loginNow){ UI.loginNow = false; toast('✅ Modo administrador'); }
   errOff?.(); errOff = errorsListen();
-  privOff?.(); privOff = onValue(ref(db, 'private'), snap => { S.private = snap.val() || {}; S.privateLoaded = true; overlayPrivate(); clearMemo(); render(); migratePrivate(); migrateHero(); }, () => {});
+  privOff?.(); privOff = onValue(ref(db, 'private'), snap => { S.private = snap.val() || {}; S.privateLoaded = true; overlayPrivate(); clearMemo(); render(); migratePrivate(); migrateHero(); migrateLogos(); }, () => {});
   if (S.config.adminPinHash || S.config.adminPin) update(ref(db, 'config'), { adminPinHash: null, adminPin: null }).catch(() => {}); // el PIN ya no se usa
 });
 const AUTH_ERR = { 'auth/invalid-credential':'Email o contraseña incorrectos', 'auth/wrong-password':'Email o contraseña incorrectos', 'auth/user-not-found':'Email o contraseña incorrectos',

@@ -593,3 +593,13 @@ details.dt2[open] summary::before{content:'▾ '}
 
 /* el título de la cabecera es un h1: que no cambie de aspecto */
 h1.hdr-t{margin:0;font-weight:inherit}
+
+/* Rachas del jugador */
+.stk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stk-i{background:var(--card,rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:8px 4px 7px;text-align:center}
+.stk-i.hot{border-color:rgba(245,194,43,.55);background:linear-gradient(180deg,rgba(245,194,43,.14),rgba(245,194,43,.03));box-shadow:0 0 14px rgba(245,194,43,.15)}
+.stk-e{font-size:18px;line-height:1}
+.stk-v{font-family:var(--fd);font-size:26px;line-height:1.1;margin-top:3px}
+.stk-i.hot .stk-v{color:var(--gold)}
+.stk-n{font-size:10.5px;font-weight:800;letter-spacing:.3px}
+.stk-b{font-size:9.5px;color:var(--mu);margin-top:1px}

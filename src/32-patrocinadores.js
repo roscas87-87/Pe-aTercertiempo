@@ -30,7 +30,7 @@ ACT.sponsor = k => { const x = S.sponsors?.[k]; if (!x) return; const url = spLi
 function resizeLogo(file){ return new Promise((res, rej) => { const r = new FileReader();
   r.onload = ev => { const img = new Image(); img.onload = () => { const k = Math.min(1, 400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-    res(c.toDataURL('image/jpeg', .9)); }; img.onerror = rej; img.src = ev.target.result; };
+    res(c.toDataURL('image/jpeg', .8)); }; img.onerror = rej; img.src = ev.target.result; };
   r.onerror = rej; r.readAsDataURL(file); }); }
 ACT.sponsorEdit = needAdmin(k => {
   const x = (k && S.sponsors?.[k]) || {}; let logo = x.logo || '';
@@ -70,3 +70,21 @@ async function sponsorStrip(x, W, H){
 }
 
 
+
+// Los logos antiguos se guardaron con más calidad de la necesaria: al entrar el admin se aligeran una vez
+let logosMigrating = false;
+async function migrateLogos(){
+  if (!IS_ADMIN || logosMigrating || !S.sponsors) return;
+  const big = Object.entries(S.sponsors).filter(([, x]) => (x?.logo || '').length > 45000); if (!big.length) return;
+  logosMigrating = true; const upd = {};
+  try {
+    for (const [k, x] of big){
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = x.logo; });
+      const r = Math.min(1, 360 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const small = c.toDataURL('image/jpeg', .8); if (small.length < x.logo.length * .85) upd['sponsors/' + k + '/logo'] = small;
+    }
+    if (Object.keys(upd).length) await dbUpdate(upd);
+  } catch (e) { console.warn('logos', e); } finally { logosMigrating = false; }
+}
